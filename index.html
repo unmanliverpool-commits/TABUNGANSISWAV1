@@ -1,0 +1,3566 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tabungan Siswa Digital</title>
+  <style>
+    body, html {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: "Poppins", sans-serif;
+      background: #f4f9ff;
+    }
+
+    /* ===== SPLASH SCREEN ===== */
+    #splash {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      background: linear-gradient(135deg, #4facfe, #00c6ff); /* 🌈 biru langit */
+      background-size: 300% 300%;
+      animation: gradientMove 6s ease infinite;
+      color: white;
+      text-align: center;
+      z-index: 9999;
+      transition: opacity 0.8s ease, visibility 0.8s ease;
+    }
+    #splash.fade-out {
+      opacity: 0;
+      visibility: hidden;
+    }
+
+    @keyframes gradientMove {
+      0% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+      100% { background-position: 0% 50%; }
+    }
+
+    #splash img {
+      width: 140px;
+      height: 140px;
+      margin-bottom: 25px;
+      opacity: 0;
+      transform: scale(0.7);
+      animation: fadeInScale 1.5s ease forwards;
+      filter: drop-shadow(0px 4px 8px rgba(0,0,0,0.3));
+    }
+    @keyframes fadeInScale {
+      from { opacity: 0; transform: scale(0.7); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .app-title {
+      font-size: 28px;
+      font-weight: 700;
+      margin-bottom: 10px;
+      opacity: 0;
+      animation: fadeIn 1.5s ease forwards 0.5s;
+      text-shadow: 0 0 8px rgba(255,255,255,0.6);
+    }
+    .subtitle {
+      font-size: 17px;
+      font-weight: 400;
+      margin-bottom: 35px;
+      opacity: 0;
+      animation: fadeIn 1.5s ease forwards 1s;
+      color: #e3f7ff;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(15px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .loading-bar {
+      width: 150px;
+      height: 8px;
+      background: rgba(255,255,255,0.25);
+      border-radius: 12px;
+      overflow: hidden;
+      position: relative;
+      box-shadow: 0px 2px 6px rgba(0,0,0,0.2) inset;
+    }
+    .loading-bar::after {
+      content: "";
+      position: absolute;
+      top: 0; left: -40%;
+      width: 40%;
+      height: 100%;
+      background: linear-gradient(to right, #fff, #ccf5ff);
+      border-radius: 10px;
+      animation: loading 2s infinite;
+    }
+    @keyframes loading {
+      0% { left: -40%; }
+      50% { left: 100%; }
+      100% { left: -40%; }
+    }
+
+    /* ===== KONTEN UTAMA ===== */
+    #main-app {
+      display: none;
+      padding: 20px;
+      text-align: center;
+      animation: fadeIn 1s ease forwards;
+    }
+    #main-app h1 {
+      color: #007acc; /* biru utama */
+    }
+  </style>
+</head>
+<body>
+  <!-- Splash Screen -->
+  <div id="splash">
+    <img src="img/logo.png" alt="Logo Sekolah">
+    <div class="app-title">TABUNGAN SISWA DIGITAL</div>
+    <div class="subtitle">Aplikasi untuk Guru dan Siswa</div>
+    <div class="loading-bar"></div>
+  </div>
+
+  <!-- Konten Utama -->
+    <!-- Suara Intro -->
+  <audio id="splash-sound" src="sound/intro.mp3" preload="auto"></audio>
+
+  <script>
+    window.addEventListener("load", function() {
+      const audio = document.getElementById("splash-sound");
+      audio.play().catch(() => {
+        console.warn("Autoplay dicegah browser, klik layar untuk memulai suara.");
+        document.body.addEventListener("click", () => audio.play(), { once: true });
+      });
+
+      // Splash hilang setelah 5 detik
+      setTimeout(() => {
+        document.getElementById("splash").classList.add("fade-out");
+        setTimeout(() => {
+          document.getElementById("splash").style.display = "none";
+          document.getElementById("main-app").style.display = "block";
+          audio.pause();
+          audio.currentTime = 0;
+        }, 800);
+      }, 5000);
+    });
+  </script>
+</body>
+</html>
+
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <title>Tabungan Siswa Mobile</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        'primary': '#3B82F6',
+                        'secondary': '#10B981',
+                        'accent': '#F59E0B'
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Mobile-optimized styles */
+        * {
+            -webkit-tap-highlight-color: transparent;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-size: 16px;
+            line-height: 1.5;
+            -webkit-font-smoothing: antialiased;
+            overflow-x: hidden;
+        }
+        
+        input, textarea, select {
+            font-size: 16px !important;
+            -webkit-appearance: none;
+            border-radius: 8px;
+        }
+        
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .tab-button.active { 
+            background: rgba(135, 206, 235, 0.7);
+            color: white;
+            border-bottom: 3px solid #0ea5e9;
+            box-shadow: 0 4px 12px rgba(135, 206, 235, 0.4);
+        }
+        
+        /* Tab title animations */
+        .tab-title {
+            transition: all 0.3s ease;
+            transform: scale(1);
+        }
+        
+        .tab-button.active .tab-title {
+            animation: tabTitlePulse 0.6s ease-out;
+            font-weight: 700;
+            text-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+        }
+        
+        .tab-button.active .tab-emoji {
+            animation: tabEmojiSpin 0.8s ease-out;
+            transform: scale(1.2);
+            filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.6));
+        }
+        
+        @keyframes tabTitlePulse {
+            0% { 
+                transform: scale(1);
+                opacity: 0.8;
+            }
+            50% { 
+                transform: scale(1.15);
+                opacity: 1;
+                text-shadow: 0 0 12px rgba(255, 255, 255, 1);
+            }
+            100% { 
+                transform: scale(1);
+                opacity: 1;
+                text-shadow: 0 0 8px rgba(255, 255, 255, 0.8);
+            }
+        }
+        
+        @keyframes tabEmojiSpin {
+            0% { 
+                transform: scale(1) rotate(0deg);
+                filter: drop-shadow(0 0 3px rgba(255, 255, 255, 0.3));
+            }
+            25% { 
+                transform: scale(1.3) rotate(90deg);
+                filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.8));
+            }
+            50% { 
+                transform: scale(1.4) rotate(180deg);
+                filter: drop-shadow(0 0 10px rgba(255, 255, 255, 1));
+            }
+            75% { 
+                transform: scale(1.3) rotate(270deg);
+                filter: drop-shadow(0 0 8px rgba(255, 255, 255, 0.8));
+            }
+            100% { 
+                transform: scale(1.2) rotate(360deg);
+                filter: drop-shadow(0 0 6px rgba(255, 255, 255, 0.6));
+            }
+        }
+        
+        /* Mobile table containers */
+        .table-container {
+            max-height: 60vh;
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+            border-radius: 12px;
+        }
+        
+        /* Riwayat table container with smooth scrolling */
+        .table-container-riwayat {
+            max-height: 50vh;
+            overflow: auto;
+            -webkit-overflow-scrolling: touch;
+            border-radius: 8px;
+            scroll-behavior: smooth;
+            position: relative;
+        }
+        
+        /* Sticky columns for riwayat table */
+        .sticky-left {
+            position: sticky;
+            left: 0;
+            z-index: 15;
+            border-right: 2px solid #6366f1;
+        }
+        
+        .sticky-left-2 {
+            position: sticky;
+            left: 50px;
+            z-index: 14;
+            border-right: 2px solid #6366f1;
+        }
+        
+        /* Date columns - scrollable (no sticky positioning) */
+        .date-col {
+            min-width: 30px;
+            border-right: 1px solid #6366f1;
+        }
+        
+        /* Mobile buttons */
+        .btn-mobile {
+            min-height: 48px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 12px;
+            padding: 12px 20px;
+            touch-action: manipulation;
+        }
+        
+        /* Mobile cards */
+        .card-mobile {
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 8px 25px rgba(14, 165, 233, 0.15);
+            margin-bottom: 16px;
+            padding: 20px;
+            border: 1px solid rgba(14, 165, 233, 0.1);
+        }
+        
+        /* Mobile tabs */
+        .tab-mobile {
+            position: sticky;
+            top: 0;
+            z-index: 20;
+            background: white;
+            border-bottom: 1px solid #e5e7eb;
+        }
+        
+        /* Mobile table */
+        .table-mobile {
+            font-size: 14px;
+            width: 100%;
+        }
+        .table-mobile th,
+        .table-mobile td {
+            padding: 12px 8px;
+            text-align: left;
+        }
+        
+        /* Animations */
+        @keyframes pulse-save {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+        .pulse-save {
+            animation: pulse-save 0.5s ease-in-out;
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-sky-100 to-blue-200 min-h-screen font-sans">
+    <div class="w-full max-w-md mx-auto bg-white min-h-screen shadow-2xl border-x border-sky-200">
+        <!-- Header -->
+        <div class="bg-gradient-to-r from-sky-400 to-sky-600 p-6 text-white shadow-lg">
+            <h1 class="text-2xl font-bold text-center tracking-wide">TABUNGAN SISWA</h1>
+            <p class="text-center text-sky-100 text-sm mt-1">Sistem Manajemen Tabungan Digital</p>
+            <!-- Autosave Notification -->
+            <div id="autosaveNotif" class="text-center mt-3 opacity-0 transition-opacity duration-300">
+                <div class="inline-flex items-center gap-2 bg-white bg-opacity-20 rounded-full px-4 py-2 text-sm backdrop-blur-sm">
+                    <div id="saveIcon">💾</div>
+                    <span id="saveText">TERSIMPAN OTOMATIS</span>
+                </div>
+            </div>
+        </div>
+
+
+
+        <!-- Real-time Date Display -->
+        <div class="bg-gradient-to-r from-sky-300 to-sky-400 px-4 py-2 text-center">
+            <div id="tanggalRealtime" class="text-white font-medium text-sm tracking-wide"></div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="tab-mobile flex bg-white shadow-lg border-t border-sky-200">
+            <button class="tab-button flex-1 py-4 px-2 border-b-3 border-transparent hover:bg-sky-50 active flex flex-col items-center gap-1 transition-all duration-200" onclick="showTab('bintang')">
+                <span class="text-xl tab-emoji">⭐</span>
+                <span class="text-xs font-medium tab-title">HOME</span>
+            </button>
+            <button class="tab-button flex-1 py-4 px-2 border-b-3 border-transparent hover:bg-sky-50 flex flex-col items-center gap-1 transition-all duration-200" onclick="showTab('siswa')">
+                <span class="text-xl tab-emoji">👥</span>
+                <span class="text-xs font-medium tab-title">SISWA</span>
+            </button>
+            <button class="tab-button flex-1 py-4 px-2 border-b-3 border-transparent hover:bg-sky-50 flex flex-col items-center gap-1 transition-all duration-200" onclick="showTab('transaksi')">
+                <span class="text-xl tab-emoji">💸</span>
+                <span class="text-xs font-medium tab-title">TRANSAKSI</span>
+            </button>
+            <button class="tab-button flex-1 py-4 px-2 border-b-3 border-transparent hover:bg-sky-50 flex flex-col items-center gap-1 transition-all duration-200" onclick="showTab('riwayat')">
+                <span class="text-xl tab-emoji">📋</span>
+                <span class="text-xs font-medium tab-title">RIWAYAT</span>
+            </button>
+            <button class="tab-button flex-1 py-4 px-2 border-b-3 border-transparent hover:bg-sky-50 flex flex-col items-center gap-1 transition-all duration-200" onclick="showTab('rekap')">
+                <span class="text-xl tab-emoji">📊</span>
+                <span class="text-xs font-medium tab-title">REKAP</span>
+            </button>
+            <button class="tab-button flex-1 py-4 px-2 border-b-3 border-transparent hover:bg-sky-50 flex flex-col items-center gap-1 transition-all duration-200" onclick="showTab('unduh')">
+                <span class="text-xl tab-emoji">📥</span>
+                <span class="text-xs font-medium tab-title">UNDUH</span>
+            </button>
+        </div>
+
+        <!-- Tab Content -->
+        <div class="flex-1">
+            <!-- Tab Bintang -->
+            <div id="bintang" class="tab-content active">
+                <!-- Informasi Sekolah -->
+                <div class="p-4 bg-gradient-to-br from-sky-50 to-blue-50 border-b border-sky-200">
+                    <div class="mb-3 flex justify-end">
+                        <button onclick="showEditSekolahModal()" class="bg-sky-500 hover:bg-sky-600 text-white p-2 rounded-lg shadow-lg transition-all duration-200 hover:scale-105">
+                            ✏️
+                        </button>
+                    </div>
+                    <div class="space-y-3">
+                        <div>
+                            <label class="block text-xs text-sky-700 font-medium mb-1">NAMA SEKOLAH</label>
+                            <input type="text" id="namaSekolahBintang" class="w-full border border-gray-300 bg-gray-100 text-gray-700 rounded-lg p-2 shadow-sm text-sm cursor-not-allowed" placeholder="Klik tombol edit untuk mengisi" readonly>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs text-sky-700 font-medium mb-1">KELAS</label>
+                                <input type="text" id="kelasBintang" class="w-full border border-gray-300 bg-gray-100 text-gray-700 rounded-lg p-2 shadow-sm text-sm cursor-not-allowed" placeholder="Klik edit" readonly>
+                            </div>
+                            <div>
+                                <label class="block text-xs text-sky-700 font-medium mb-1">WALI KELAS</label>
+                                <input type="text" id="waliKelasBintang" class="w-full border border-gray-300 bg-gray-100 text-gray-700 rounded-lg p-2 shadow-sm text-sm cursor-not-allowed" placeholder="Klik edit" readonly>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Informasi Saldo -->
+                <div class="p-6 bg-gradient-to-br from-sky-50 to-blue-100">
+
+                    <div class="grid grid-cols-3 gap-3 mb-6">
+                        <!-- Total Saldo -->
+                        <div class="bg-gradient-to-r from-sky-500 to-blue-600 text-white rounded-xl p-4 shadow-lg text-center">
+                            <div class="text-xs text-sky-100 mb-1">TOTAL SALDO</div>
+                            <div id="totalSaldoBintang" class="text-lg font-bold">Rp 0</div>
+                        </div>
+                        
+                        <!-- Jumlah Siswa -->
+                        <div class="bg-gradient-to-r from-green-500 to-emerald-600 text-white rounded-xl p-4 shadow-lg text-center">
+                            <div class="text-xs text-green-100 mb-1">JUMLAH SISWA</div>
+                            <div id="jumlahSiswaBintang" class="text-sm font-bold leading-tight">
+                                <div>0 L / 0 SISWA</div>
+                                <div>0 P / 0 SISWA</div>
+                            </div>
+                        </div>
+                        
+                        <!-- Siswa Aktif -->
+                        <div class="bg-gradient-to-r from-orange-500 to-amber-600 text-white rounded-xl p-4 shadow-lg text-center">
+                            <div class="text-xs text-orange-100 mb-1">SISWA AKTIF</div>
+                            <div id="siswaAktifBintang" class="text-lg font-bold">0</div>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-white rounded-xl p-5 shadow-lg border border-sky-200">
+                        <h3 class="text-sm font-semibold text-sky-800 mb-3 flex items-center gap-2">
+                            <span class="text-lg">🏆</span>
+                            5 SISWA TABUNGAN TERTINGGI
+                        </h3>
+                        <div id="topSaldoBintang" class="space-y-3">
+                            <div class="flex justify-between text-sm">
+                                <span class="text-gray-500">Belum ada data</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Tab Siswa -->
+            <div id="siswa" class="tab-content">
+                <div class="p-6 space-y-6 bg-gradient-to-b from-sky-50 to-white min-h-screen">
+                    <div class="flex items-center gap-3 mb-6">
+                        <div class="bg-sky-100 p-3 rounded-xl">
+                            <span class="text-2xl">👥</span>
+                        </div>
+                        <div>
+                            <h3 class="text-xl font-bold text-sky-800">DAFTAR SISWA</h3>
+                            <p class="text-sm text-sky-600">Kelola data siswa dan saldo tabungan</p>
+                        </div>
+                    </div>
+                    
+                    <div class="grid grid-cols-2 gap-4">
+                        <button onclick="uploadData()" class="btn-mobile bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-lg border-2 border-orange-300">
+                            📤 UPLOAD EXCEL
+                        </button>
+                        <button onclick="tambahSiswa()" class="btn-mobile bg-gradient-to-r from-sky-500 to-sky-600 hover:from-sky-600 hover:to-sky-700 text-white shadow-lg border-2 border-sky-300">
+                            + TAMBAH SISWA
+                        </button>
+                    </div>
+                    
+                    <!-- Tabel Siswa -->
+                    <div class="bg-white rounded-xl shadow-lg border border-sky-200 overflow-hidden">
+                        <div class="table-container">
+                            <table class="table-mobile">
+                                <thead class="bg-gradient-to-r from-sky-500 to-blue-600 text-white">
+                                    <tr>
+                                        <th class="text-xs font-medium text-center py-3">NO</th>
+                                        <th class="text-xs font-medium text-left py-3">NAMA SISWA</th>
+                                        <th class="text-xs font-medium text-center py-3">KELAS</th>
+                                        <th class="text-xs font-medium text-center py-3">L/P</th>
+                                        <th class="text-xs font-medium text-right py-3">SALDO</th>
+                                        <th class="text-xs font-medium text-center py-3">EDIT</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tabelSiswa">
+                                    <tr>
+                                        <td colspan="6" class="text-center text-gray-500 py-8 text-sm">
+                                            Belum ada siswa terdaftar
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Transaksi -->
+            <div id="transaksi" class="tab-content">
+                <div class="p-4 space-y-4">
+                    <h3 class="mobile-text-lg font-semibold text-sky-dark text-center">TRANSAKSI TABUNGAN</h3>
+                    
+                    <!-- Form Transaksi -->
+                    <div class="mobile-card bg-sky-50 p-4 mobile-form">
+                        <div class="space-y-3">
+                            <div>
+                                <label class="block mobile-text-sm font-medium text-gray-700 mb-1">TANGGAL TRANSAKSI</label>
+                                <input type="date" id="tanggalTransaksi" class="w-full border border-sky-200 rounded-lg focus:border-sky-primary outline-none">
+                            </div>
+                            <div>
+                                <label class="block mobile-text-sm font-medium text-gray-700 mb-1">PILIH SISWA</label>
+                                <select id="pilihSiswa" class="w-full border border-sky-200 rounded-lg focus:border-sky-primary outline-none">
+                                    <option value="">-- PILIH SISWA --</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block mobile-text-sm font-medium text-gray-700 mb-1">JUMLAH UANG (RP)</label>
+                                <input type="text" id="jumlahTransaksi" class="w-full border border-sky-200 rounded-lg focus:border-sky-primary outline-none" placeholder="0" oninput="formatRupiah(this)">
+                            </div>
+                            <div>
+                                <label class="block mobile-text-sm font-medium text-gray-700 mb-2">JENIS TRANSAKSI</label>
+                                <div class="grid grid-cols-2 gap-3">
+                                    <button id="btnSetor" onclick="pilihJenisTransaksi('setor')" class="btn-mobile bg-gray-200 hover:bg-green-500 hover:text-white text-gray-700 border-2 border-gray-300">
+                                        SETOR
+                                    </button>
+                                    <button id="btnTarik" onclick="pilihJenisTransaksi('tarik')" class="btn-mobile bg-gray-200 hover:bg-red-500 hover:text-white text-gray-700 border-2 border-gray-300">
+                                        💸 TARIK
+                                    </button>
+                                </div>
+                            </div>
+                            <button onclick="prosesTransaksi()" class="btn-mobile w-full bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg">
+                                ✅ PROSES TRANSAKSI
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Info Tanggal Terpilih -->
+                    <div id="infoTanggal" class="text-center text-sky-dark font-medium mobile-text-base"></div>
+
+                    <!-- Tabel Transaksi -->
+                    <div>
+                        <h4 class="mobile-text-base font-semibold text-sky-dark mb-3">📊 TRANSAKSI HARI INI</h4>
+                        <div class="mobile-card bg-white">
+                            <div class="table-container">
+                                <table class="mobile-table w-full">
+                                    <thead class="bg-gradient-to-r from-green-500 to-blue-600 text-white sticky-header">
+                                        <tr>
+                                            <th class="mobile-text-xs font-medium text-left name-col">NAMA</th>
+                                            <th class="mobile-text-xs font-medium text-center amount-col">SETOR</th>
+                                            <th class="mobile-text-xs font-medium text-center amount-col">TARIK</th>
+                                            <th class="mobile-text-xs font-medium text-center action-col">EDIT</th>
+                                            <th class="mobile-text-xs font-medium text-right amount-col">SALDO</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="tabelTransaksi">
+                                        <tr>
+                                            <td colspan="5" class="text-center text-gray-500 py-8 mobile-text-sm">
+                                                BELUM ADA TRANSAKSI HARI INI
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Riwayat -->
+            <div id="riwayat" class="tab-content">
+                <h3 class="text-lg font-semibold text-sky-dark mb-4">RIWAYAT TRANSAKSI</h3>
+                
+                <!-- Filter Tanggal -->
+                <div class="bg-sky-50 rounded-lg p-4 mb-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">BULAN</label>
+                            <select id="filterBulan" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none text-sm">
+                                <option value="1">JANUARI</option>
+                                <option value="2">FEBRUARI</option>
+                                <option value="3">MARET</option>
+                                <option value="4">APRIL</option>
+                                <option value="5">MEI</option>
+                                <option value="6">JUNI</option>
+                                <option value="7">JULI</option>
+                                <option value="8">AGUSTUS</option>
+                                <option value="9">SEPTEMBER</option>
+                                <option value="10">OKTOBER</option>
+                                <option value="11">NOVEMBER</option>
+                                <option value="12">DESEMBER</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">TAHUN</label>
+                            <select id="filterTahun" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none text-sm">
+                                <option value="2025">2025</option>
+                                <option value="2026">2026</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                                <option value="2029">2029</option>
+                                <option value="2030">2030</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="updateRiwayatTabel()" class="w-full mt-3 bg-teal-600 hover:bg-teal-700 text-white py-2 rounded-lg font-medium text-sm shadow-lg">
+                        TAMPILKAN RIWAYAT
+                    </button>
+                </div>
+
+                <!-- Info Bulan Terpilih -->
+                <div id="infoBulanRiwayat" class="text-center text-sky-dark font-medium mb-4"></div>
+
+                <!-- Tabel Riwayat -->
+                <div class="bg-white rounded-lg shadow-md">
+                    
+                    <!-- Container Tabel dengan ID untuk scroll -->
+                    <div id="riwayatTableContainer" class="table-container-riwayat">
+                        <table class="w-full text-xs">
+                            <thead id="headerRiwayat" class="bg-gradient-to-r from-purple-500 to-blue-600 text-white sticky-header">
+                                <tr>
+                                    <th class="px-1 py-2 text-center font-medium sticky-left bg-purple-600 min-w-[50px]">NO</th>
+                                    <th class="px-1 py-2 text-left font-medium sticky-left-2 bg-purple-600 min-w-[100px]">NAMA SISWA</th>
+                                    <!-- Kolom tanggal akan ditambahkan secara dinamis -->
+                                </tr>
+                            </thead>
+                            <tbody id="tabelRiwayat">
+                                <tr>
+                                    <td colspan="32" class="text-center text-gray-500 py-8">
+                                        PILIH BULAN DAN TAHUN UNTUK MELIHAT RIWAYAT
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <!-- Indikator Posisi Scroll -->
+                    <div class="bg-gray-50 border-t px-3 py-2">
+                        <div class="flex justify-center items-center text-xs text-gray-600 gap-4">
+                            <span>📍 Posisi Scroll:</span>
+                            <span id="scrollPositionH" class="font-medium">Horizontal: 0%</span>
+                            <span id="scrollPositionV" class="font-medium">Vertikal: 0%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Keterangan -->
+                <div class="mt-4 bg-sky-50 rounded-lg p-3">
+                    <h4 class="text-sm font-semibold text-sky-dark mb-2">KETERANGAN:</h4>
+                    <div class="text-xs text-gray-600 space-y-1">
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-green-100 border border-green-300 rounded"></div>
+                            <span>HIJAU: SETOR UANG</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-red-100 border border-red-300 rounded"></div>
+                            <span>MERAH: TARIK UANG</span>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <div class="w-4 h-4 bg-gray-100 border border-gray-300 rounded"></div>
+                            <span>ABU-ABU: TIDAK ADA TRANSAKSI</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Rekap -->
+            <div id="rekap" class="tab-content">
+                <h3 class="text-lg font-semibold text-sky-dark mb-4">REKAP BULANAN</h3>
+                
+                <!-- Filter Periode -->
+                <div class="bg-sky-50 rounded-lg p-4 mb-4">
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">BULAN</label>
+                            <select id="rekapBulan" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none text-sm">
+                                <option value="all">SEMUA TRANSAKSI</option>
+                                <option value="1">JANUARI</option>
+                                <option value="2">FEBRUARI</option>
+                                <option value="3">MARET</option>
+                                <option value="4">APRIL</option>
+                                <option value="5">MEI</option>
+                                <option value="6">JUNI</option>
+                                <option value="7">JULI</option>
+                                <option value="8">AGUSTUS</option>
+                                <option value="9">SEPTEMBER</option>
+                                <option value="10">OKTOBER</option>
+                                <option value="11">NOVEMBER</option>
+                                <option value="12">DESEMBER</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">TAHUN</label>
+                            <select id="rekapTahun" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none text-sm">
+                                <option value="2025">2025</option>
+                                <option value="2026">2026</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                                <option value="2029">2029</option>
+                                <option value="2030">2030</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="updateRekapTabel()" class="w-full mt-3 bg-emerald-600 hover:bg-emerald-700 text-white py-2 rounded-lg font-medium text-sm shadow-lg">
+                        TAMPILKAN REKAP
+                    </button>
+                </div>
+
+                <!-- Info Periode -->
+                <div id="infoPeriodeRekap" class="text-center text-sky-dark font-medium mb-4"></div>
+
+                <!-- Summary Cards -->
+                <div class="bg-sky-50 rounded-lg p-4 mb-4">
+                    <div class="grid grid-cols-2 gap-4 mb-4">
+                        <div class="bg-white rounded-lg p-3 text-center">
+                            <div class="text-sm text-gray-500">TOTAL SETORAN</div>
+                            <div id="totalSetoran" class="text-lg font-bold text-green-600">Rp 0</div>
+                        </div>
+                        <div class="bg-white rounded-lg p-3 text-center">
+                            <div class="text-sm text-gray-500">TOTAL PENARIKAN</div>
+                            <div id="totalPenarikan" class="text-lg font-bold text-red-600">Rp 0</div>
+                        </div>
+                    </div>
+                    <div class="bg-white rounded-lg p-3 text-center">
+                        <div class="text-sm text-gray-500">SALDO BERSIH</div>
+                        <div id="saldoBersih" class="text-xl font-bold text-sky-dark">Rp 0</div>
+                    </div>
+                </div>
+
+                <!-- Tabel Rekap Per Siswa -->
+                <h4 class="text-md font-semibold text-sky-dark mb-3">📊 REKAP PER SISWA</h4>
+                <div class="bg-white rounded-lg shadow-md">
+                    <div class="table-container">
+                        <table class="w-full text-sm">
+                            <thead class="bg-gradient-to-r from-indigo-500 to-purple-600 text-white sticky-header">
+                                <tr>
+                                    <th class="px-2 py-3 text-left font-medium">NO</th>
+                                    <th class="px-2 py-3 text-left font-medium">NAMA SISWA</th>
+                                    <th class="px-2 py-3 text-center font-medium">TOTAL SETOR</th>
+                                    <th class="px-2 py-3 text-center font-medium">TOTAL TARIK</th>
+                                    <th class="px-2 py-3 text-right font-medium">SALDO AKHIR</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelRekap">
+                                <tr>
+                                    <td colspan="5" class="text-center text-gray-500 py-8">
+                                        PILIH PERIODE UNTUK MELIHAT REKAP
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tab Unduh -->
+            <div id="unduh" class="tab-content">
+                <h3 class="text-lg font-semibold text-sky-dark mb-4">UNDUH LAPORAN</h3>
+                
+                <!-- Filter Periode -->
+                <div class="bg-sky-50 rounded-lg p-4 mb-4">
+                    <h4 class="text-md font-semibold text-sky-dark mb-3">📅 PILIH PERIODE LAPORAN</h4>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">BULAN</label>
+                            <select id="unduhBulan" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none text-sm">
+                                <option value="all">SEMUA TRANSAKSI</option>
+                                <option value="1">JANUARI</option>
+                                <option value="2">FEBRUARI</option>
+                                <option value="3">MARET</option>
+                                <option value="4">APRIL</option>
+                                <option value="5">MEI</option>
+                                <option value="6">JUNI</option>
+                                <option value="7">JULI</option>
+                                <option value="8">AGUSTUS</option>
+                                <option value="9">SEPTEMBER</option>
+                                <option value="10">OKTOBER</option>
+                                <option value="11">NOVEMBER</option>
+                                <option value="12">DESEMBER</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-medium text-gray-700 mb-1">TAHUN</label>
+                            <select id="unduhTahun" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none text-sm">
+                                <option value="all">SEMUA TRANSAKSI</option>
+                                <option value="2025">2025</option>
+                                <option value="2026">2026</option>
+                                <option value="2027">2027</option>
+                                <option value="2028">2028</option>
+                                <option value="2029">2029</option>
+                                <option value="2030">2030</option>
+                            </select>
+                        </div>
+                    </div>
+                    <button onclick="updateInfoPeriodeUnduh()" class="w-full mt-3 bg-cyan-600 hover:bg-cyan-700 text-white py-2 rounded-lg font-medium text-sm shadow-lg">
+                        UPDATE PERIODE
+                    </button>
+                </div>
+
+                <!-- Info Periode Terpilih -->
+                <div id="infoPeriodeUnduh" class="text-center text-sky-dark font-medium mb-4"></div>
+
+                <!-- Tombol Unduh dan Kirim -->
+                <div class="space-y-3">
+                    <button onclick="showUnduhRiwayatModal()" class="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white p-4 rounded-lg text-left shadow-lg border-2 border-blue-300">
+                        <div class="font-medium">📊 UNDUH RIWAYAT</div>
+                        <div class="text-sm opacity-90">UNDUH RIWAYAT TRANSAKSI HARIAN</div>
+                    </button>
+                    
+                    <button onclick="showUnduhRekapModal()" class="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white p-4 rounded-lg text-left shadow-lg border-2 border-green-300">
+                        <div class="font-medium">📈 UNDUH REKAP</div>
+                        <div class="text-sm opacity-90">UNDUH REKAP BULANAN PER SISWA</div>
+                    </button>
+                    
+                    <button onclick="showKirimLaporanModal()" class="w-full bg-gradient-to-r from-purple-600 to-purple-700 hover:from-purple-700 hover:to-purple-800 text-white p-4 rounded-lg text-left shadow-lg border-2 border-purple-300">
+                        <div class="font-medium">📤 KIRIM LAPORAN</div>
+                        <div class="text-sm opacity-90">KIRIM LAPORAN VIA EMAIL ATAU WHATSAPP</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Tambah Siswa -->
+    <div id="modalTambah" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center">
+        <div class="mobile-modal bg-white rounded-lg p-4 w-full max-w-full mx-4">
+            <h3 class="mobile-text-lg font-semibold text-sky-dark mb-4">👥 TAMBAH SISWA BARU</h3>
+            <div class="space-y-4 mobile-form">
+                <div>
+                    <label class="block mobile-text-sm font-medium text-gray-700 mb-1">NAMA SISWA *</label>
+                    <input type="text" id="tambahNama" class="w-full border border-sky-200 rounded-lg focus:border-sky-primary outline-none" placeholder="MASUKKAN NAMA SISWA">
+                </div>
+                <div>
+                    <label class="block mobile-text-sm font-medium text-gray-700 mb-1">KELAS</label>
+                    <input type="text" id="tambahKelas" class="w-full border border-sky-200 rounded-lg focus:border-sky-primary outline-none" placeholder="CONTOH: 5A">
+                </div>
+                <div>
+                    <label class="block mobile-text-sm font-medium text-gray-700 mb-1">JENIS KELAMIN</label>
+                    <select id="tambahJenisKelamin" class="w-full border border-sky-200 rounded-lg focus:border-sky-primary outline-none">
+                        <option value="Laki-laki">LAKI-LAKI</option>
+                        <option value="Perempuan">PEREMPUAN</option>
+                    </select>
+                </div>
+
+                <div class="mobile-text-xs text-blue-600 bg-blue-50 p-3 rounded-lg">
+                    *NAMA SISWA WAJIB DIISI. FIELD LAINNYA OPSIONAL.
+                </div>
+            </div>
+            <div class="grid grid-cols-2 gap-3 mt-6">
+                <button onclick="tutupModalTambah()" class="btn-mobile bg-gray-400 hover:bg-gray-500 text-white shadow-lg">
+                    BATAL
+                </button>
+                <button onclick="simpanSiswaBaru()" class="btn-mobile bg-green-600 hover:bg-green-700 text-white shadow-lg">
+                    TAMBAH SISWA
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Edit Siswa -->
+    <div id="modalEdit" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-lg font-semibold text-sky-dark mb-4">Edit Data Siswa</h3>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Nama Siswa</label>
+                    <input type="text" id="editNama" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Kelas</label>
+                    <input type="text" id="editKelas" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Jenis Kelamin</label>
+                    <select id="editJenisKelamin" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none">
+                        <option value="Laki-laki">Laki-laki</option>
+                        <option value="Perempuan">Perempuan</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">Saldo</label>
+                    <input type="number" id="editSaldo" class="w-full p-2 border border-sky-200 rounded-lg focus:border-sky-primary outline-none">
+                </div>
+                <div class="text-xs text-red-600 bg-red-50 p-2 rounded">
+                    *Catatan: Hapus dan kosongkan nama siswa untuk menghapus data siswa
+                </div>
+            </div>
+            <div class="flex gap-2 mt-6">
+                <button onclick="tutupModal()" class="flex-1 bg-gray-500 hover:bg-gray-600 text-white py-2 rounded-lg font-medium shadow-lg">
+                    Batal
+                </button>
+                <button onclick="simpanEdit()" class="flex-1 bg-blue-600 hover:bg-blue-700 text-white py-2 rounded-lg font-medium shadow-lg">
+                    Simpan
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Unduh Riwayat -->
+    <div id="modalUnduhRiwayat" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-lg font-semibold text-sky-dark mb-4">📊 Unduh Riwayat</h3>
+            <p class="text-gray-600 mb-4">Pilih format file untuk mengunduh riwayat transaksi:</p>
+            <div class="space-y-3">
+                <button onclick="unduhFile('riwayat', 'xlsx')" class="w-full bg-green-500 hover:bg-green-600 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📊</span>
+                    <span>UNDUH EXCEL (.XLSX)</span>
+                </button>
+                <button onclick="unduhFile('riwayat', 'xls')" class="w-full bg-green-600 hover:bg-green-700 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📊</span>
+                    <span>UNDUH EXCEL (.XLS)</span>
+                </button>
+                <button onclick="unduhFile('riwayat', 'csv')" class="w-full bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📋</span>
+                    <span>UNDUH CSV (BISA DIBUKA DI EXCEL)</span>
+                </button>
+                <button onclick="unduhFile('riwayat', 'pdf')" class="w-full bg-red-500 hover:bg-red-600 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📄</span>
+                    <span>UNDUH PDF</span>
+                </button>
+            </div>
+            <button onclick="tutupModalUnduh('modalUnduhRiwayat')" class="w-full mt-4 bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 rounded-lg font-medium">
+                Batal
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Unduh Rekap -->
+    <div id="modalUnduhRekap" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-lg font-semibold text-sky-dark mb-4">📈 Unduh Rekap</h3>
+            <p class="text-gray-600 mb-4">Pilih format file untuk mengunduh rekap bulanan:</p>
+            <div class="space-y-3">
+                <button onclick="unduhFile('rekap', 'xlsx')" class="w-full bg-green-500 hover:bg-green-600 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📊</span>
+                    <span>UNDUH EXCEL (.XLSX)</span>
+                </button>
+                <button onclick="unduhFile('rekap', 'xls')" class="w-full bg-green-600 hover:bg-green-700 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📊</span>
+                    <span>UNDUH EXCEL (.XLS)</span>
+                </button>
+                <button onclick="unduhFile('rekap', 'csv')" class="w-full bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📋</span>
+                    <span>UNDUH CSV (BISA DIBUKA DI EXCEL)</span>
+                </button>
+                <button onclick="unduhFile('rekap', 'pdf')" class="w-full bg-red-500 hover:bg-red-600 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📄</span>
+                    <span>UNDUH PDF</span>
+                </button>
+            </div>
+            <button onclick="tutupModalUnduh('modalUnduhRekap')" class="w-full mt-4 bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 rounded-lg font-medium">
+                Batal
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Kirim Laporan -->
+    <div id="modalKirimLaporan" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-lg font-semibold text-sky-dark mb-4">📤 Kirim Laporan</h3>
+            <p class="text-gray-600 mb-4">Pilih cara mengirim laporan:</p>
+            <div class="space-y-3">
+                <button onclick="kirimViaEmail()" class="w-full bg-blue-500 hover:bg-blue-600 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📧</span>
+                    <span>Kirim via Email</span>
+                </button>
+                <button onclick="kirimViaWhatsApp()" class="w-full bg-green-500 hover:bg-green-600 text-white p-3 rounded-lg flex items-center justify-center gap-2">
+                    <span>📱</span>
+                    <span>Kirim via WhatsApp</span>
+                </button>
+            </div>
+            <button onclick="tutupModalUnduh('modalKirimLaporan')" class="w-full mt-4 bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 rounded-lg font-medium">
+                Batal
+            </button>
+        </div>
+    </div>
+
+    <!-- Modal Edit Informasi Sekolah -->
+    <div id="modalEditSekolah" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <h3 class="text-lg font-semibold text-sky-800 mb-4 flex items-center gap-2">
+                <span class="text-2xl">🏫</span>
+                EDIT INFORMASI SEKOLAH
+            </h3>
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">NAMA SEKOLAH</label>
+                    <input type="text" id="editNamaSekolah" class="w-full p-3 border border-sky-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none rounded-lg bg-white shadow-sm" placeholder="Masukkan nama sekolah">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">KELAS</label>
+                    <input type="text" id="editKelasSekolah" class="w-full p-3 border border-sky-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none rounded-lg bg-white shadow-sm" placeholder="Contoh: 5A">
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700 mb-1">WALI KELAS</label>
+                    <input type="text" id="editWaliKelas" class="w-full p-3 border border-sky-300 focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none rounded-lg bg-white shadow-sm" placeholder="Nama wali kelas">
+                </div>
+                
+                <div class="text-xs text-blue-600 bg-blue-50 p-3 rounded-lg">
+                    💡 <strong>TIPS:</strong> Informasi ini akan muncul di semua laporan yang diunduh
+                </div>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="tutupModalEditSekolah()" class="flex-1 bg-gray-400 hover:bg-gray-500 text-white py-3 rounded-lg font-medium shadow-lg transition-all duration-200">
+                    BATAL
+                </button>
+                <button onclick="simpanInfoSekolah()" class="flex-1 bg-sky-600 hover:bg-sky-700 text-white py-3 rounded-lg font-medium shadow-lg transition-all duration-200">
+                    SIMPAN
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Detail Transaksi -->
+    <div id="modalDetailTransaksi" class="fixed inset-0 bg-black bg-opacity-50 hidden z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg p-6 w-full max-w-md">
+            <div class="text-center">
+                <div class="text-4xl mb-4">💰</div>
+                <h3 class="text-lg font-semibold text-sky-dark mb-4">DETAIL TRANSAKSI</h3>
+                
+                <div class="bg-sky-50 rounded-lg p-4 mb-4">
+                    <div class="text-left space-y-3">
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-600 font-medium">👤 NAMA SISWA:</span>
+                            <span id="detailNamaSiswa" class="font-bold text-sky-800"></span>
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <span class="text-gray-600 font-medium">📅 TANGGAL:</span>
+                            <span id="detailTanggal" class="font-bold text-sky-800"></span>
+                        </div>
+                        
+                        <div class="border-t pt-3 mt-3">
+                            <div id="detailSetor" class="flex justify-between items-center mb-2">
+                                <span class="text-green-600 font-medium">💵 SETOR:</span>
+                                <span class="font-bold text-green-700"></span>
+                            </div>
+                            <div id="detailTarik" class="flex justify-between items-center">
+                                <span class="text-red-600 font-medium">💸 TARIK:</span>
+                                <span class="font-bold text-red-700"></span>
+                            </div>
+                        </div>
+                        
+                        <div class="border-t pt-3 mt-3">
+                            <div class="flex justify-between items-center">
+                                <span class="text-blue-600 font-medium">💳 NET TRANSAKSI:</span>
+                                <span id="detailNet" class="font-bold text-blue-700"></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                
+                <button onclick="tutupModalDetailTransaksi()" class="w-full bg-sky-500 hover:bg-sky-600 text-white py-3 rounded-lg font-medium">
+                    TUTUP
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Data storage
+        let siswaData = [];
+        let transaksiData = [];
+        let jenisTransaksiTerpilih = '';
+        let siswaEditId = null;
+
+        // Autosave functionality
+        function showAutosaveNotification() {
+            const notif = document.getElementById('autosaveNotif');
+            const icon = document.getElementById('saveIcon');
+            const text = document.getElementById('saveText');
+            
+            // Show notification with animation
+            notif.style.opacity = '1';
+            icon.classList.add('pulse-save');
+            text.textContent = 'Menyimpan...';
+            
+            // After 1 second, show saved status
+            setTimeout(() => {
+                text.textContent = 'Tersimpan otomatis';
+                icon.classList.remove('pulse-save');
+                
+                // Hide after 2 more seconds
+                setTimeout(() => {
+                    notif.style.opacity = '0';
+                }, 2000);
+            }, 1000);
+        }
+
+        function saveToLocalStorage() {
+            try {
+                const data = {
+                    siswaData: siswaData,
+                    transaksiData: transaksiData,
+                    namaSekolah: document.getElementById('namaSekolahBintang').value,
+                    kelas: document.getElementById('kelasBintang').value,
+                    waliKelas: document.getElementById('waliKelasBintang').value,
+                    lastSaved: new Date().toISOString()
+                };
+                localStorage.setItem('tabunganSiswaData', JSON.stringify(data));
+                showAutosaveNotification();
+            } catch (error) {
+                console.error('Error saving to localStorage:', error);
+            }
+        }
+
+        function loadFromLocalStorage() {
+            try {
+                const savedData = localStorage.getItem('tabunganSiswaData');
+                if (savedData) {
+                    const data = JSON.parse(savedData);
+                    siswaData = data.siswaData || [];
+                    transaksiData = data.transaksiData || [];
+                    
+                    // Restore form values
+                    if (data.namaSekolah) {
+                        document.getElementById('namaSekolahBintang').value = data.namaSekolah;
+                    }
+                    if (data.kelas) {
+                        document.getElementById('kelasBintang').value = data.kelas;
+                    }
+                    if (data.waliKelas) {
+                        document.getElementById('waliKelasBintang').value = data.waliKelas;
+                    }
+                    
+                    updateDisplay();
+                }
+            } catch (error) {
+                console.error('Error loading from localStorage:', error);
+            }
+        }
+
+        // Auto-save when data changes
+        function triggerAutosave() {
+            // Debounce autosave to avoid too frequent saves
+            clearTimeout(window.autosaveTimeout);
+            window.autosaveTimeout = setTimeout(saveToLocalStorage, 500);
+        }
+
+        // Update waktu real-time dengan format yang diminta
+        function updateWaktu() {
+            const now = new Date();
+            const hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+            const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            
+            const jam = now.getHours().toString().padStart(2, '0');
+            const menit = now.getMinutes().toString().padStart(2, '0');
+            const detik = now.getSeconds().toString().padStart(2, '0');
+            
+            // Update tanggal realtime di atas tab dengan format yang diminta
+            const tanggalRealtimeString = `${hari[now.getDay()].toUpperCase()} | ${now.getDate()} ${bulan[now.getMonth()].toUpperCase()} ${now.getFullYear()} | ${jam}:${menit}:${detik}`;
+            document.getElementById('tanggalRealtime').textContent = tanggalRealtimeString;
+        }
+
+        // Tab navigation
+        function showTab(tabName) {
+            // Hide all tabs
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            document.querySelectorAll('.tab-button').forEach(btn => {
+                btn.classList.remove('active');
+            });
+
+            // Show selected tab
+            document.getElementById(tabName).classList.add('active');
+            event.target.classList.add('active');
+
+
+
+            // Initialize unduh tab
+            if (tabName === 'unduh') {
+                updateInfoPeriodeUnduh();
+            }
+        }
+
+        // Tambah siswa - show modal
+        function tambahSiswa() {
+            // Reset form
+            document.getElementById('tambahNama').value = '';
+            
+            // Auto-fill kelas dari informasi sekolah
+            const kelasSekolah = document.getElementById('kelasBintang').value.trim();
+            document.getElementById('tambahKelas').value = kelasSekolah;
+            
+            document.getElementById('tambahJenisKelamin').value = 'Laki-laki';
+            
+            // Show modal
+            document.getElementById('modalTambah').classList.remove('hidden');
+            
+            // Focus on name input
+            setTimeout(() => {
+                document.getElementById('tambahNama').focus();
+            }, 100);
+        }
+
+        // Tutup modal tambah siswa
+        function tutupModalTambah() {
+            document.getElementById('modalTambah').classList.add('hidden');
+        }
+
+        // Simpan siswa baru
+        function simpanSiswaBaru() {
+            const nama = document.getElementById('tambahNama').value.trim();
+            let kelas = document.getElementById('tambahKelas').value.trim();
+            const jenisKelamin = document.getElementById('tambahJenisKelamin').value;
+            const saldo = 0; // Default saldo awal adalah 0
+
+            // Auto-fill kelas dari informasi sekolah jika kosong
+            if (!kelas) {
+                const kelasSekolah = document.getElementById('kelasBintang').value.trim();
+                if (kelasSekolah) {
+                    kelas = kelasSekolah;
+                }
+            }
+
+            if (!nama) {
+                alert('Nama siswa wajib diisi!');
+                document.getElementById('tambahNama').focus();
+                return;
+            }
+
+            // Check if student already exists
+            const existingSiswa = siswaData.find(s => 
+                s.nama.toLowerCase() === nama.toLowerCase()
+            );
+            
+            if (existingSiswa) {
+                alert('Siswa dengan nama tersebut sudah ada!');
+                document.getElementById('tambahNama').focus();
+                return;
+            }
+
+            // Create new student
+            const siswa = {
+                id: Date.now(),
+                nama: nama,
+                kelas: kelas,
+                jenisKelamin: jenisKelamin,
+                saldo: saldo
+            };
+
+            siswaData.push(siswa);
+            updateDisplay();
+            triggerAutosave();
+            
+            // Close modal and show success message
+            tutupModalTambah();
+            
+            // Play sound notification
+            playAddStudentSound();
+            
+            alert(`Siswa ${nama} berhasil ditambahkan!`);
+        }
+
+        // Upload data
+        function uploadData() {
+            const input = document.createElement('input');
+            input.type = 'file';
+            input.accept = '.xlsx,.xls';
+            input.onchange = handleFileUpload;
+            input.click();
+        }
+
+        // Handle file upload
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            // Check if it's an Excel file
+            const fileName = file.name.toLowerCase();
+            if (!fileName.endsWith('.xlsx') && !fileName.endsWith('.xls')) {
+                alert('Mohon pilih file Excel (.xlsx atau .xls)');
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    // Parse Excel file
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    // Get first worksheet
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    
+                    // Convert to JSON
+                    const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+                    
+                    processExcelData(jsonData);
+                } catch (error) {
+                    console.error('Error reading Excel file:', error);
+                    alert('Gagal membaca file Excel. Pastikan format file benar.');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        // Process Excel data
+        function processExcelData(data) {
+            if (data.length < 2) {
+                alert('File Excel kosong atau tidak memiliki data yang cukup');
+                return;
+            }
+
+            const headers = data[0].map(h => h ? h.toString().toLowerCase().trim() : '');
+            
+            // Find column indexes for nama and jenis kelamin
+            let namaIndex = -1;
+            let jenisKelaminIndex = -1;
+            let kelasIndex = -1;
+
+            // Look for name column
+            const namaKeywords = ['nama', 'name', 'student', 'siswa'];
+            namaIndex = headers.findIndex(h => 
+                namaKeywords.some(keyword => h.includes(keyword))
+            );
+
+            // Look for gender column
+            const genderKeywords = ['jenis kelamin', 'kelamin', 'gender', 'sex', 'jk', 'l/p'];
+            jenisKelaminIndex = headers.findIndex(h => 
+                genderKeywords.some(keyword => h.includes(keyword))
+            );
+
+            // Look for class column
+            const kelasKeywords = ['kelas', 'class', 'grade'];
+            kelasIndex = headers.findIndex(h => 
+                kelasKeywords.some(keyword => h.includes(keyword))
+            );
+
+            if (namaIndex === -1) {
+                alert('Kolom nama tidak ditemukan. Pastikan ada kolom dengan nama "Nama", "Name", atau "Siswa"');
+                return;
+            }
+
+            let successCount = 0;
+            let skipCount = 0;
+            const newStudents = [];
+
+            // Process each row (skip header)
+            for (let i = 1; i < data.length; i++) {
+                const row = data[i];
+                
+                if (!row || row.length === 0) continue;
+                
+                const nama = row[namaIndex] ? row[namaIndex].toString().trim() : '';
+                
+                if (!nama) {
+                    skipCount++;
+                    continue;
+                }
+
+                // Check if student already exists
+                const existingSiswa = siswaData.find(s => 
+                    s.nama.toLowerCase() === nama.toLowerCase()
+                );
+                
+                if (existingSiswa) {
+                    skipCount++;
+                    continue;
+                }
+
+                // Get gender
+                let jenisKelamin = 'Laki-laki'; // default
+                if (jenisKelaminIndex !== -1 && row[jenisKelaminIndex]) {
+                    const genderValue = row[jenisKelaminIndex].toString().toLowerCase().trim();
+                    
+                    // Detect gender from various formats
+                    if (genderValue.includes('p') || genderValue.includes('perempuan') || 
+                        genderValue.includes('female') || genderValue.includes('wanita') ||
+                        genderValue.includes('cewek') || genderValue === 'f') {
+                        jenisKelamin = 'Perempuan';
+                    } else if (genderValue.includes('l') || genderValue.includes('laki') || 
+                               genderValue.includes('male') || genderValue.includes('pria') ||
+                               genderValue.includes('cowok') || genderValue === 'm') {
+                        jenisKelamin = 'Laki-laki';
+                    }
+                }
+
+                // Get class
+                let kelas = '';
+                if (kelasIndex !== -1 && row[kelasIndex]) {
+                    kelas = row[kelasIndex].toString().trim();
+                }
+
+                // Create new student
+                const siswa = {
+                    id: Date.now() + i, // Ensure unique ID
+                    nama: nama,
+                    kelas: kelas,
+                    jenisKelamin: jenisKelamin,
+                    saldo: 0
+                };
+
+                newStudents.push(siswa);
+                successCount++;
+            }
+
+            // Add new students to data
+            siswaData.push(...newStudents);
+            
+            // Update display
+            updateDisplay();
+            triggerAutosave();
+
+            // Play upload success sound
+            playUploadSound();
+            
+            // Show result
+            let message = `Upload berhasil!\n\n`;
+            message += `✅ ${successCount} siswa berhasil ditambahkan\n`;
+            if (skipCount > 0) {
+                message += `⚠️ ${skipCount} baris dilewati (kosong atau duplikat)\n`;
+            }
+            message += `\nTotal siswa sekarang: ${siswaData.length}`;
+
+            alert(message);
+        }
+
+        // Edit siswa
+        function editSiswa(id) {
+            const siswa = siswaData.find(s => s.id === id);
+            if (siswa) {
+                siswaEditId = id;
+                document.getElementById('editNama').value = siswa.nama;
+                document.getElementById('editKelas').value = siswa.kelas || '';
+                document.getElementById('editJenisKelamin').value = siswa.jenisKelamin || 'Laki-laki';
+                document.getElementById('editSaldo').value = siswa.saldo;
+                document.getElementById('modalEdit').classList.remove('hidden');
+            }
+        }
+
+        // Tutup modal
+        function tutupModal() {
+            document.getElementById('modalEdit').classList.add('hidden');
+            siswaEditId = null;
+        }
+
+        // Simpan edit
+        function simpanEdit() {
+            const nama = document.getElementById('editNama').value.trim();
+            const kelas = document.getElementById('editKelas').value.trim();
+            const jenisKelamin = document.getElementById('editJenisKelamin').value;
+            const saldo = parseInt(document.getElementById('editSaldo').value) || 0;
+
+            if (!nama) {
+                // Hapus siswa jika nama kosong
+                siswaData = siswaData.filter(s => s.id !== siswaEditId);
+                transaksiData = transaksiData.filter(t => t.siswaId !== siswaEditId);
+            } else {
+                // Update data siswa
+                const siswa = siswaData.find(s => s.id === siswaEditId);
+                if (siswa) {
+                    siswa.nama = nama;
+                    siswa.kelas = kelas;
+                    siswa.jenisKelamin = jenisKelamin;
+                    siswa.saldo = saldo;
+                }
+            }
+
+            tutupModal();
+            updateDisplay();
+            triggerAutosave();
+        }
+
+        // Pilih jenis transaksi
+        function pilihJenisTransaksi(jenis) {
+            jenisTransaksiTerpilih = jenis;
+            
+            // Reset button styles
+            document.getElementById('btnSetor').className = 'btn-mobile bg-gray-200 hover:bg-green-500 hover:text-white text-gray-700 border-2 border-gray-300';
+            document.getElementById('btnTarik').className = 'btn-mobile bg-gray-200 hover:bg-red-500 hover:text-white text-gray-700 border-2 border-gray-300';
+            
+            // Highlight selected button
+            if (jenis === 'setor') {
+                document.getElementById('btnSetor').className = 'btn-mobile bg-green-600 text-white border-2 border-green-400 shadow-lg';
+            } else {
+                document.getElementById('btnTarik').className = 'btn-mobile bg-red-600 text-white border-2 border-red-400 shadow-lg';
+            }
+        }
+
+        // Update info tanggal
+        function updateInfoTanggal() {
+            const tanggalInput = document.getElementById('tanggalTransaksi').value;
+            if (tanggalInput) {
+                const tanggal = new Date(tanggalInput);
+                const hari = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+                const bulan = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+                
+                const infoString = `${hari[tanggal.getDay()]}, ${tanggal.getDate()} ${bulan[tanggal.getMonth()]} ${tanggal.getFullYear()}`;
+                document.getElementById('infoTanggal').textContent = infoString;
+            } else {
+                document.getElementById('infoTanggal').textContent = '';
+            }
+            updateTabelTransaksi();
+        }
+
+        // Format input rupiah dengan titik
+        function formatRupiah(input) {
+            // Hapus semua karakter selain angka
+            let value = input.value.replace(/[^\d]/g, '');
+            
+            // Format dengan titik sebagai pemisah ribuan
+            if (value) {
+                value = parseInt(value).toLocaleString('id-ID');
+            }
+            
+            input.value = value;
+        }
+
+        // Fungsi untuk mengambil nilai numerik dari input yang sudah diformat
+        function getNumericValue(formattedValue) {
+            return parseInt(formattedValue.replace(/\./g, '')) || 0;
+        }
+
+        // Sound notification functions
+        function playTransactionSound(jenis) {
+            try {
+                // Create audio context for better browser compatibility
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                
+                if (jenis === 'setor') {
+                    // Success sound for deposits - higher pitch, pleasant
+                    playBeepSequence(audioContext, [
+                        { frequency: 800, duration: 0.15 },
+                        { frequency: 1000, duration: 0.15 },
+                        { frequency: 1200, duration: 0.2 }
+                    ]);
+                } else if (jenis === 'tarik') {
+                    // Different sound for withdrawals - lower pitch, more cautious
+                    playBeepSequence(audioContext, [
+                        { frequency: 600, duration: 0.2 },
+                        { frequency: 500, duration: 0.2 }
+                    ]);
+                }
+            } catch (error) {
+                console.log('Audio not supported or blocked by browser');
+                // Fallback: show visual notification instead
+                showVisualNotification(jenis);
+            }
+        }
+
+        // Sound for adding student
+        function playAddStudentSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                // Happy ascending melody for adding student
+                playBeepSequence(audioContext, [
+                    { frequency: 523, duration: 0.1 }, // C5
+                    { frequency: 659, duration: 0.1 }, // E5
+                    { frequency: 784, duration: 0.15 }, // G5
+                    { frequency: 1047, duration: 0.2 } // C6
+                ]);
+            } catch (error) {
+                console.log('Audio not supported');
+                showVisualNotification('add_student');
+            }
+        }
+
+        // Sound for successful download
+        function playDownloadSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                // Download complete sound - double beep with echo effect
+                playBeepSequence(audioContext, [
+                    { frequency: 880, duration: 0.1 }, // A5
+                    { frequency: 0, duration: 0.05 }, // Pause
+                    { frequency: 880, duration: 0.1 }, // A5
+                    { frequency: 0, duration: 0.1 }, // Pause
+                    { frequency: 1108, duration: 0.15 } // C#6
+                ]);
+            } catch (error) {
+                console.log('Audio not supported');
+                showVisualNotification('download');
+            }
+        }
+
+        // Sound for successful Excel upload
+        function playUploadSound() {
+            try {
+                const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                // Upload success sound - triumphant chord progression
+                playBeepSequence(audioContext, [
+                    { frequency: 440, duration: 0.12 }, // A4
+                    { frequency: 554, duration: 0.12 }, // C#5
+                    { frequency: 659, duration: 0.12 }, // E5
+                    { frequency: 880, duration: 0.25 } // A5
+                ]);
+            } catch (error) {
+                console.log('Audio not supported');
+                showVisualNotification('upload');
+            }
+        }
+
+        function playBeepSequence(audioContext, sequence) {
+            let startTime = audioContext.currentTime;
+            
+            sequence.forEach((note, index) => {
+                const oscillator = audioContext.createOscillator();
+                const gainNode = audioContext.createGain();
+                
+                oscillator.connect(gainNode);
+                gainNode.connect(audioContext.destination);
+                
+                oscillator.frequency.setValueAtTime(note.frequency, startTime);
+                oscillator.type = 'sine';
+                
+                // Smooth volume envelope
+                gainNode.gain.setValueAtTime(0, startTime);
+                gainNode.gain.linearRampToValueAtTime(0.1, startTime + 0.01);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + note.duration);
+                
+                oscillator.start(startTime);
+                oscillator.stop(startTime + note.duration);
+                
+                startTime += note.duration + 0.05; // Small gap between notes
+            });
+        }
+
+        function showVisualNotification(jenis) {
+            // Visual feedback if audio is not available
+            const notification = document.createElement('div');
+            notification.className = 'fixed top-20 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg text-white font-bold text-center shadow-lg';
+            
+            if (jenis === 'setor') {
+                notification.className += ' bg-green-500';
+                notification.innerHTML = '💰 SETOR BERHASIL! 💰';
+            } else if (jenis === 'tarik') {
+                notification.className += ' bg-orange-500';
+                notification.innerHTML = '💸 TARIK BERHASIL! 💸';
+            } else if (jenis === 'add_student') {
+                notification.className += ' bg-blue-500';
+                notification.innerHTML = '👥 SISWA DITAMBAHKAN! 👥';
+            } else if (jenis === 'download') {
+                notification.className += ' bg-purple-500';
+                notification.innerHTML = '📥 DOWNLOAD SELESAI! 📥';
+            } else if (jenis === 'upload') {
+                notification.className += ' bg-indigo-500';
+                notification.innerHTML = '📤 UPLOAD BERHASIL! 📤';
+            }
+            
+            document.body.appendChild(notification);
+            
+            // Animate in
+            notification.style.transform = 'translate(-50%, -20px)';
+            notification.style.opacity = '0';
+            setTimeout(() => {
+                notification.style.transition = 'all 0.3s ease';
+                notification.style.transform = 'translate(-50%, 0)';
+                notification.style.opacity = '1';
+            }, 10);
+            
+            // Remove after 2 seconds
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transform = 'translate(-50%, -20px)';
+                setTimeout(() => {
+                    if (document.body.contains(notification)) {
+                        document.body.removeChild(notification);
+                    }
+                }, 300);
+            }, 2000);
+        }
+
+        // Proses transaksi
+        function prosesTransaksi() {
+            const siswaId = document.getElementById('pilihSiswa').value;
+            const tanggal = document.getElementById('tanggalTransaksi').value;
+            const jumlah = getNumericValue(document.getElementById('jumlahTransaksi').value);
+
+            if (!siswaId || !tanggal || !jumlah || !jenisTransaksiTerpilih) {
+                alert('Mohon lengkapi semua data transaksi dan pilih jenis transaksi');
+                return;
+            }
+
+            const siswa = siswaData.find(s => s.id == siswaId);
+            if (!siswa) return;
+
+            if (jenisTransaksiTerpilih === 'tarik' && siswa.saldo < jumlah) {
+                alert('Saldo tidak mencukupi');
+                return;
+            }
+
+            // Update saldo
+            if (jenisTransaksiTerpilih === 'setor') {
+                siswa.saldo += jumlah;
+            } else {
+                siswa.saldo -= jumlah;
+            }
+
+            // Simpan transaksi
+            const transaksi = {
+                id: Date.now(),
+                siswaId: siswaId,
+                nama: siswa.nama,
+                jenis: jenisTransaksiTerpilih,
+                jumlah: jumlah,
+                tanggal: tanggal,
+                tanggalInput: new Date().toLocaleString('id-ID')
+            };
+            transaksiData.push(transaksi);
+
+            // Play sound notification
+            playTransactionSound(jenisTransaksiTerpilih);
+
+            // Reset form
+            document.getElementById('jumlahTransaksi').value = '';
+            jenisTransaksiTerpilih = '';
+            document.getElementById('btnSetor').className = 'btn-mobile bg-gray-200 hover:bg-green-500 hover:text-white text-gray-700 border-2 border-gray-300';
+            document.getElementById('btnTarik').className = 'btn-mobile bg-gray-200 hover:bg-red-500 hover:text-white text-gray-700 border-2 border-gray-300';
+            
+            updateDisplay();
+            triggerAutosave();
+            
+            // Show success message with sound info
+            const jenisText = jenisTransaksiTerpilih === 'setor' ? 'SETOR' : 'TARIK';
+            alert(`✅ TRANSAKSI ${jenisText.toUpperCase()} BERHASIL!\n\n💰 ${siswa.nama}\n💵 Rp ${jumlah.toLocaleString('id-ID')}\n💳 Saldo: Rp ${siswa.saldo.toLocaleString('id-ID')}`);
+        }
+
+        // Update display
+        function updateDisplay() {
+            updateJumlahSiswa();
+            updateSiswaAktif();
+            updateTotalSaldo();
+            updateTopSaldo();
+            updateDaftarSiswa();
+            updatePilihSiswa();
+            updateRiwayat();
+            updateRekap();
+            updateTabelTransaksi();
+        }
+
+        function updateJumlahSiswa() {
+            const totalSiswa = siswaData.length;
+            const siswaLaki = siswaData.filter(siswa => siswa.jenisKelamin === 'Laki-laki').length;
+            const siswaPerempuan = siswaData.filter(siswa => siswa.jenisKelamin === 'Perempuan').length;
+            
+            document.getElementById('jumlahSiswaBintang').innerHTML = `
+                <div>${siswaLaki} L / ${totalSiswa} SISWA</div>
+                <div>${siswaPerempuan} P / ${totalSiswa} SISWA</div>
+            `;
+        }
+
+        function updateSiswaAktif() {
+            const siswaAktif = siswaData.filter(siswa => siswa.saldo > 0).length;
+            const totalSiswa = siswaData.length;
+            document.getElementById('siswaAktifBintang').textContent = `${siswaAktif} / ${totalSiswa}`;
+        }
+
+        function updateTotalSaldo() {
+            const total = siswaData.reduce((sum, siswa) => sum + siswa.saldo, 0);
+            document.getElementById('totalSaldoBintang').textContent = `Rp ${total.toLocaleString('id-ID')}`;
+        }
+
+        function updateTopSaldo() {
+            const sorted = [...siswaData].sort((a, b) => b.saldo - a.saldo).slice(0, 5);
+            const topSaldoBintangDiv = document.getElementById('topSaldoBintang');
+            
+            const topSaldoHTML = sorted.length === 0 ? 
+                '<div class="text-sm text-gray-500">Belum ada data</div>' :
+                sorted.map((siswa, index) => `
+                    <div class="flex justify-between items-center text-sm p-3 rounded-lg ${index === 0 ? 'bg-gradient-to-r from-yellow-100 to-yellow-200 border border-yellow-300' : index === 1 ? 'bg-gradient-to-r from-gray-100 to-gray-200 border border-gray-300' : index === 2 ? 'bg-gradient-to-r from-orange-100 to-orange-200 border border-orange-300' : index === 3 ? 'bg-gradient-to-r from-green-100 to-green-200 border border-green-300' : 'bg-gradient-to-r from-blue-100 to-blue-200 border border-blue-300'}">
+                        <span class="text-sky-800 font-medium flex items-center gap-2">
+                            <span class="text-lg">${index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : index === 3 ? '🏅' : '⭐'}</span>
+                            ${siswa.nama}
+                        </span>
+                        <span class="font-bold text-sky-700">Rp ${siswa.saldo.toLocaleString('id-ID')}</span>
+                    </div>
+                `).join('');
+            
+            topSaldoBintangDiv.innerHTML = topSaldoHTML;
+        }
+
+        function updateDaftarSiswa() {
+            const tabelBody = document.getElementById('tabelSiswa');
+            
+            if (siswaData.length === 0) {
+                tabelBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="text-center text-gray-500 py-8 mobile-text-sm">
+                            Belum ada siswa terdaftar
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tabelBody.innerHTML = siswaData.map((siswa, index) => `
+                <tr class="border-b border-gray-100 ${index % 2 === 0 ? 'bg-sky-50' : 'bg-blue-50'} hover:bg-sky-100">
+                    <td class="mobile-text-xs text-gray-800 text-center">${index + 1}</td>
+                    <td class="mobile-text-xs text-gray-800 font-medium name-col" title="${siswa.nama}">${siswa.nama.length > 12 ? siswa.nama.substring(0, 12) + '...' : siswa.nama}</td>
+                    <td class="mobile-text-xs text-gray-600 text-center">${siswa.kelas || '-'}</td>
+                    <td class="mobile-text-xs text-gray-600 text-center">${siswa.jenisKelamin === 'Perempuan' ? 'P' : 'L'}</td>
+                    <td class="mobile-text-xs text-gray-800 font-semibold amount-col">${siswa.saldo.toLocaleString('id-ID')}</td>
+                    <td class="action-col">
+                        <button onclick="editSiswa(${siswa.id})" class="mobile-btn-sm bg-blue-500 hover:bg-blue-600 text-white rounded">
+                            ✏️
+                        </button>
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        // Update tabel transaksi
+        function updateTabelTransaksi() {
+            const tanggalTerpilih = document.getElementById('tanggalTransaksi').value;
+            const tabelBody = document.getElementById('tabelTransaksi');
+            
+            if (!tanggalTerpilih) {
+                tabelBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-gray-500 py-8">
+                            Pilih tanggal untuk melihat transaksi
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // Filter transaksi berdasarkan tanggal
+            const transaksiHariIni = transaksiData.filter(t => t.tanggal === tanggalTerpilih);
+            
+            if (transaksiHariIni.length === 0) {
+                tabelBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-gray-500 py-8">
+                            Belum ada transaksi pada tanggal ini
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            // Group transaksi by siswa
+            const groupedTransaksi = {};
+            transaksiHariIni.forEach(t => {
+                if (!groupedTransaksi[t.siswaId]) {
+                    const siswa = siswaData.find(s => s.id == t.siswaId);
+                    groupedTransaksi[t.siswaId] = {
+                        nama: t.nama,
+                        setor: 0,
+                        tarik: 0,
+                        saldoAkhir: siswa ? siswa.saldo : 0
+                    };
+                }
+                
+                if (t.jenis === 'setor') {
+                    groupedTransaksi[t.siswaId].setor += t.jumlah;
+                } else {
+                    groupedTransaksi[t.siswaId].tarik += t.jumlah;
+                }
+            });
+
+            tabelBody.innerHTML = Object.entries(groupedTransaksi).map(([siswaId, data], index) => `
+                <tr class="border-b border-gray-100 ${index % 2 === 0 ? 'bg-green-50' : 'bg-blue-50'} hover:bg-yellow-50">
+                    <td class="mobile-text-xs text-gray-800 font-medium name-col" title="${data.nama}">${data.nama.length > 10 ? data.nama.substring(0, 10) + '...' : data.nama}</td>
+                    <td class="mobile-text-xs text-center text-green-600 font-semibold amount-col">
+                        ${data.setor > 0 ? `${data.setor.toLocaleString('id-ID')}` : '-'}
+                    </td>
+                    <td class="mobile-text-xs text-center text-red-600 font-semibold amount-col">
+                        ${data.tarik > 0 ? `${data.tarik.toLocaleString('id-ID')}` : '-'}
+                    </td>
+                    <td class="action-col">
+                        <button onclick="editTransaksi('${siswaId}', '${tanggalTerpilih}')" class="mobile-btn-sm bg-blue-500 hover:bg-blue-600 text-white rounded">
+                            ✏️
+                        </button>
+                    </td>
+                    <td class="mobile-text-xs text-right text-gray-800 font-bold amount-col">${data.saldoAkhir.toLocaleString('id-ID')}</td>
+                </tr>
+            `).join('');
+        }
+
+        // Edit transaksi (placeholder)
+        function editTransaksi(siswaId, tanggal) {
+            alert('Fitur edit transaksi akan segera tersedia!');
+        }
+
+        function updatePilihSiswa() {
+            const select = document.getElementById('pilihSiswa');
+            select.innerHTML = '<option value="">-- Pilih Siswa --</option>' +
+                siswaData.map(siswa => `<option value="${siswa.id}">${siswa.nama}</option>`).join('');
+        }
+
+        function updateRiwayat() {
+            // Set default bulan dan tahun ke bulan/tahun saat ini
+            const now = new Date();
+            document.getElementById('filterBulan').value = now.getMonth() + 1;
+            document.getElementById('filterTahun').value = now.getFullYear();
+            
+            // Set default untuk rekap juga
+            document.getElementById('rekapBulan').value = now.getMonth() + 1;
+            document.getElementById('rekapTahun').value = now.getFullYear();
+            
+            // Set default untuk unduh juga
+            document.getElementById('unduhBulan').value = now.getMonth() + 1;
+            document.getElementById('unduhTahun').value = now.getFullYear();
+        }
+
+        // Update tabel riwayat berdasarkan filter
+        function updateRiwayatTabel() {
+            const bulan = parseInt(document.getElementById('filterBulan').value);
+            const tahun = parseInt(document.getElementById('filterTahun').value);
+            
+            // Update info bulan
+            const namaBulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 
+                              'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            document.getElementById('infoBulanRiwayat').textContent = `${namaBulan[bulan]} ${tahun}`;
+            
+            // Hitung jumlah hari dalam bulan
+            const jumlahHari = new Date(tahun, bulan, 0).getDate();
+            
+            // Update header tabel
+            const headerRow = document.querySelector('#headerRiwayat tr');
+            headerRow.innerHTML = `
+                <th class="px-1 py-2 text-center font-medium sticky-left bg-purple-600 min-w-[50px]">NO</th>
+                <th class="px-1 py-2 text-left font-medium sticky-left-2 bg-purple-600 min-w-[100px]">NAMA SISWA</th>
+            `;
+            
+            // Tambahkan semua kolom tanggal (scrollable)
+            for (let i = 1; i <= jumlahHari; i++) {
+                headerRow.innerHTML += `<th class="px-1 py-2 text-center font-medium date-col bg-purple-600 min-w-[30px] sticky top-0">${i}</th>`;
+            }
+            
+            // Update body tabel
+            const tabelBody = document.getElementById('tabelRiwayat');
+            
+            if (siswaData.length === 0) {
+                tabelBody.innerHTML = `
+                    <tr>
+                        <td colspan="${jumlahHari + 2}" class="text-center text-gray-500 py-8">
+                            Belum ada siswa terdaftar
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            // Filter transaksi berdasarkan bulan dan tahun
+            const transaksiFiltered = transaksiData.filter(t => {
+                const tanggalTransaksi = new Date(t.tanggal);
+                return tanggalTransaksi.getMonth() + 1 === bulan && tanggalTransaksi.getFullYear() === tahun;
+            });
+            
+            // Group transaksi by siswa dan tanggal
+            const transaksiGrouped = {};
+            transaksiFiltered.forEach(t => {
+                const tanggalTransaksi = new Date(t.tanggal);
+                const hari = tanggalTransaksi.getDate();
+                
+                if (!transaksiGrouped[t.siswaId]) {
+                    transaksiGrouped[t.siswaId] = {};
+                }
+                
+                if (!transaksiGrouped[t.siswaId][hari]) {
+                    transaksiGrouped[t.siswaId][hari] = {
+                        setor: 0,
+                        tarik: 0
+                    };
+                }
+                
+                if (t.jenis === 'setor') {
+                    transaksiGrouped[t.siswaId][hari].setor += t.jumlah;
+                } else {
+                    transaksiGrouped[t.siswaId][hari].tarik += t.jumlah;
+                }
+            });
+            
+            // Generate tabel
+            tabelBody.innerHTML = siswaData.map((siswa, index) => {
+                // Tentukan warna baris: abu-abu untuk ganjil (1,3,5...), biru untuk genap (2,4,6...)
+                const isEvenRow = (index + 1) % 2 === 0;
+                const rowBgClass = isEvenRow ? 'bg-blue-100' : 'bg-gray-100';
+                const stickyBgClass = isEvenRow ? 'bg-blue-100' : 'bg-gray-100';
+                
+                let row = `
+                    <tr class="border-b border-gray-200 ${rowBgClass} hover:bg-yellow-50">
+                        <td class="px-1 py-2 text-gray-800 text-center sticky-left ${stickyBgClass} z-10 border-r-2 border-purple-600">${index + 1}</td>
+                        <td class="px-1 py-2 text-gray-800 font-medium sticky-left-2 ${stickyBgClass} z-10 truncate max-w-[100px] border-r-2 border-purple-600" title="${siswa.nama}">${siswa.nama}</td>
+                `;
+                
+                // Tambahkan kolom untuk setiap hari (scrollable) dengan warna baris yang konsisten
+                for (let hari = 1; hari <= jumlahHari; hari++) {
+                    const transaksiHari = transaksiGrouped[siswa.id] && transaksiGrouped[siswa.id][hari];
+                    
+                    if (transaksiHari) {
+                        const setor = transaksiHari.setor;
+                        const tarik = transaksiHari.tarik;
+                        
+                        if (setor > 0 && tarik > 0) {
+                            // Ada setor dan tarik - gunakan warna khusus tapi tetap dengan base row color
+                            row += `<td class="px-1 py-2 text-center text-xs bg-yellow-200 border border-yellow-400 date-col cursor-pointer hover:bg-yellow-300" onclick="showTransactionDetail('${siswa.nama}', ${hari}, ${bulan}, ${tahun}, ${setor}, ${tarik})" title="Klik untuk detail transaksi">S+T</td>`;
+                        } else if (setor > 0) {
+                            // Hanya setor - hijau dengan transparansi untuk mempertahankan warna baris
+                            row += `<td class="px-1 py-2 text-center text-xs bg-green-200 border border-green-400 text-green-800 font-semibold date-col cursor-pointer hover:bg-green-300" onclick="showTransactionDetail('${siswa.nama}', ${hari}, ${bulan}, ${tahun}, ${setor}, 0)" title="Klik untuk detail transaksi">${(setor/1000).toFixed(0)}k</td>`;
+                        } else if (tarik > 0) {
+                            // Hanya tarik - merah dengan transparansi untuk mempertahankan warna baris
+                            row += `<td class="px-1 py-2 text-center text-xs bg-red-200 border border-red-400 text-red-800 font-semibold date-col cursor-pointer hover:bg-red-300" onclick="showTransactionDetail('${siswa.nama}', ${hari}, ${bulan}, ${tahun}, 0, ${tarik})" title="Klik untuk detail transaksi">${(tarik/1000).toFixed(0)}k</td>`;
+                        }
+                    } else {
+                        // Tidak ada transaksi - gunakan warna baris dasar
+                        row += `<td class="px-1 py-2 text-center text-xs ${rowBgClass} border border-gray-300 date-col text-gray-500">-</td>`;
+                    }
+                }
+                
+                row += '</tr>';
+                return row;
+            }).join('');
+        }
+
+        // Update rekap berdasarkan filter
+        function updateRekapTabel() {
+            const bulan = document.getElementById('rekapBulan').value;
+            const tahun = parseInt(document.getElementById('rekapTahun').value);
+            
+            // Update info periode
+            const namaBulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 
+                              'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            
+            if (bulan === 'all') {
+                document.getElementById('infoPeriodeRekap').textContent = 'Semua Transaksi';
+            } else {
+                document.getElementById('infoPeriodeRekap').textContent = `${namaBulan[parseInt(bulan)]} ${tahun}`;
+            }
+            
+            // Filter transaksi berdasarkan periode
+            let transaksiFiltered;
+            if (bulan === 'all') {
+                transaksiFiltered = transaksiData;
+            } else {
+                transaksiFiltered = transaksiData.filter(t => {
+                    const tanggalTransaksi = new Date(t.tanggal);
+                    return tanggalTransaksi.getMonth() + 1 === parseInt(bulan) && tanggalTransaksi.getFullYear() === tahun;
+                });
+            }
+            
+            // Hitung total setoran dan penarikan
+            const totalSetoran = transaksiFiltered.filter(t => t.jenis === 'setor').reduce((sum, t) => sum + t.jumlah, 0);
+            const totalPenarikan = transaksiFiltered.filter(t => t.jenis === 'tarik').reduce((sum, t) => sum + t.jumlah, 0);
+            const saldoBersih = totalSetoran - totalPenarikan;
+
+            document.getElementById('totalSetoran').textContent = `Rp ${totalSetoran.toLocaleString('id-ID')}`;
+            document.getElementById('totalPenarikan').textContent = `Rp ${totalPenarikan.toLocaleString('id-ID')}`;
+            document.getElementById('saldoBersih').textContent = `Rp ${saldoBersih.toLocaleString('id-ID')}`;
+            
+            // Update tabel rekap per siswa
+            const tabelBody = document.getElementById('tabelRekap');
+            
+            if (siswaData.length === 0) {
+                tabelBody.innerHTML = `
+                    <tr>
+                        <td colspan="5" class="text-center text-gray-500 py-8">
+                            Belum ada siswa terdaftar
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+            
+            // Group transaksi by siswa
+            const rekapPerSiswa = {};
+            transaksiFiltered.forEach(t => {
+                if (!rekapPerSiswa[t.siswaId]) {
+                    rekapPerSiswa[t.siswaId] = {
+                        nama: t.nama,
+                        totalSetor: 0,
+                        totalTarik: 0
+                    };
+                }
+                
+                if (t.jenis === 'setor') {
+                    rekapPerSiswa[t.siswaId].totalSetor += t.jumlah;
+                } else {
+                    rekapPerSiswa[t.siswaId].totalTarik += t.jumlah;
+                }
+            });
+            
+            // Generate tabel
+            tabelBody.innerHTML = siswaData.map((siswa, index) => {
+                const rekap = rekapPerSiswa[siswa.id] || { totalSetor: 0, totalTarik: 0 };
+                const saldoAkhir = siswa.saldo;
+                
+                return `
+                    <tr class="border-b border-gray-100 ${index % 2 === 0 ? 'bg-indigo-50' : 'bg-purple-50'} hover:bg-yellow-50">
+                        <td class="px-2 py-3 text-gray-800">${index + 1}</td>
+                        <td class="px-2 py-3 text-gray-800 font-medium">${siswa.nama}</td>
+                        <td class="px-2 py-3 text-center text-green-600 font-semibold">
+                            ${rekap.totalSetor > 0 ? `Rp ${rekap.totalSetor.toLocaleString('id-ID')}` : '-'}
+                        </td>
+                        <td class="px-2 py-3 text-center text-red-600 font-semibold">
+                            ${rekap.totalTarik > 0 ? `Rp ${rekap.totalTarik.toLocaleString('id-ID')}` : '-'}
+                        </td>
+                        <td class="px-2 py-3 text-right text-gray-800 font-bold">Rp ${saldoAkhir.toLocaleString('id-ID')}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function updateRekap() {
+            // Set default bulan dan tahun ke bulan/tahun saat ini
+            const now = new Date();
+            document.getElementById('rekapBulan').value = now.getMonth() + 1;
+            document.getElementById('rekapTahun').value = now.getFullYear();
+            
+            // Update rekap tabel
+            updateRekapTabel();
+        }
+
+        // Fungsi untuk tab unduh
+        function updateInfoPeriodeUnduh() {
+            const bulan = document.getElementById('unduhBulan').value;
+            const tahun = document.getElementById('unduhTahun').value;
+            
+            const namaBulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 
+                              'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            
+            if (bulan === 'all' || tahun === 'all') {
+                document.getElementById('infoPeriodeUnduh').textContent = 'Periode: Semua Transaksi';
+            } else {
+                document.getElementById('infoPeriodeUnduh').textContent = `Periode: ${namaBulan[parseInt(bulan)]} ${tahun}`;
+            }
+        }
+
+        // Modal functions
+        function showUnduhRiwayatModal() {
+            document.getElementById('modalUnduhRiwayat').classList.remove('hidden');
+        }
+
+        function showUnduhRekapModal() {
+            document.getElementById('modalUnduhRekap').classList.remove('hidden');
+        }
+
+        function showKirimLaporanModal() {
+            document.getElementById('modalKirimLaporan').classList.remove('hidden');
+        }
+
+        function tutupModalUnduh(modalId) {
+            document.getElementById(modalId).classList.add('hidden');
+        }
+
+        // Get unique months and years from transaction data
+        function getUniqueMonthsYears() {
+            const monthsYears = new Set();
+            transaksiData.forEach(t => {
+                const date = new Date(t.tanggal);
+                const monthYear = `${date.getMonth() + 1}-${date.getFullYear()}`;
+                monthsYears.add(monthYear);
+            });
+            return Array.from(monthsYears).sort();
+        }
+
+        // Generate Excel data for Riwayat
+        function generateRiwayatExcelData() {
+            const bulan = document.getElementById('unduhBulan').value;
+            const tahun = document.getElementById('unduhTahun').value;
+            const namaSekolah = document.getElementById('namaSekolahBintang').value || 'Nama Sekolah';
+            const kelas = document.getElementById('kelasBintang').value || 'Kelas';
+            const waliKelas = document.getElementById('waliKelasBintang').value || 'Wali Kelas';
+            
+            const namaBulan = ['', 'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 
+                              'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+            
+            const workbook = XLSX.utils.book_new();
+            
+            if (bulan === 'all' || tahun === 'all') {
+                // Generate sheets for all months with transactions
+                const uniqueMonthsYears = getUniqueMonthsYears();
+                
+                uniqueMonthsYears.forEach(monthYear => {
+                    const [month, year] = monthYear.split('-');
+                    const monthInt = parseInt(month);
+                    const yearInt = parseInt(year);
+                    
+                    const { sheetData, colorData } = generateRiwayatSheetData(monthInt, yearInt, namaSekolah, kelas, waliKelas, namaBulan);
+                    const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
+                    applyColorsToWorksheet(worksheet, colorData);
+                    XLSX.utils.book_append_sheet(workbook, worksheet, `${namaBulan[monthInt]} ${yearInt}`);
+                });
+            } else {
+                // Generate single sheet for selected month
+                const { sheetData, colorData } = generateRiwayatSheetData(parseInt(bulan), parseInt(tahun), namaSekolah, kelas, waliKelas, namaBulan);
+                const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
+                applyColorsToWorksheet(worksheet, colorData);
+                XLSX.utils.book_append_sheet(workbook, worksheet, `${namaBulan[parseInt(bulan)]} ${tahun}`);
+            }
+            
+            return workbook;
+        }
+
+        // Generate sheet data for riwayat
+        function generateRiwayatSheetData(bulan, tahun, namaSekolah, kelas, waliKelas, namaBulan) {
+            const jumlahHari = new Date(tahun, bulan, 0).getDate();
+            
+            // Filter transaksi berdasarkan bulan dan tahun
+            const transaksiFiltered = transaksiData.filter(t => {
+                const tanggalTransaksi = new Date(t.tanggal);
+                return tanggalTransaksi.getMonth() + 1 === bulan && tanggalTransaksi.getFullYear() === tahun;
+            });
+            
+            // Group transaksi by siswa dan tanggal
+            const transaksiGrouped = {};
+            transaksiFiltered.forEach(t => {
+                const tanggalTransaksi = new Date(t.tanggal);
+                const hari = tanggalTransaksi.getDate();
+                
+                if (!transaksiGrouped[t.siswaId]) {
+                    transaksiGrouped[t.siswaId] = {};
+                }
+                
+                if (!transaksiGrouped[t.siswaId][hari]) {
+                    transaksiGrouped[t.siswaId][hari] = {
+                        setor: 0,
+                        tarik: 0
+                    };
+                }
+                
+                if (t.jenis === 'setor') {
+                    transaksiGrouped[t.siswaId][hari].setor += t.jumlah;
+                } else {
+                    transaksiGrouped[t.siswaId][hari].tarik += t.jumlah;
+                }
+            });
+            
+            // Build sheet data with color information
+            const sheetData = [];
+            const colorData = []; // Store color information for each cell
+            
+            // Header info
+            sheetData.push(['RIWAYAT TRANSAKSI']);
+            colorData.push([null]);
+            sheetData.push([`${namaBulan[bulan]} ${tahun}`]);
+            colorData.push([null]);
+            sheetData.push([]);
+            colorData.push([]);
+            sheetData.push([`Sekolah: ${namaSekolah}`]);
+            colorData.push([null]);
+            sheetData.push([`Kelas: ${kelas}`]);
+            colorData.push([null]);
+            sheetData.push([`Wali Kelas: ${waliKelas}`]);
+            colorData.push([null]);
+            sheetData.push([]);
+            colorData.push([]);
+            
+            // Table header
+            const headerRow = ['NO', 'NAMA SISWA'];
+            const headerColors = [null, null];
+            for (let i = 1; i <= jumlahHari; i++) {
+                headerRow.push(i.toString());
+                headerColors.push(null);
+            }
+            headerRow.push('SETOR', 'TARIK', 'SALDO');
+            headerColors.push(null, null, null);
+            sheetData.push(headerRow);
+            colorData.push(headerColors);
+            
+            // Data rows
+            siswaData.forEach((siswa, index) => {
+                const row = [index + 1, siswa.nama];
+                const rowColors = [null, null]; // No color for number and name
+                
+                let totalSetor = 0;
+                let totalTarik = 0;
+                
+                // Add daily transaction data
+                for (let hari = 1; hari <= jumlahHari; hari++) {
+                    const transaksiHari = transaksiGrouped[siswa.id] && transaksiGrouped[siswa.id][hari];
+                    
+                    if (transaksiHari) {
+                        const setor = transaksiHari.setor;
+                        const tarik = transaksiHari.tarik;
+                        totalSetor += setor;
+                        totalTarik += tarik;
+                        
+                        if (setor > 0 && tarik > 0) {
+                            row.push(`S:${setor} T:${tarik}`);
+                            rowColors.push('mixed'); // Special case for mixed transactions
+                        } else if (setor > 0) {
+                            row.push(setor);
+                            rowColors.push('green'); // Green for deposits
+                        } else if (tarik > 0) {
+                            row.push(tarik);
+                            rowColors.push('red'); // Red for withdrawals
+                        } else {
+                            row.push('-');
+                            rowColors.push(null);
+                        }
+                    } else {
+                        row.push('-');
+                        rowColors.push(null);
+                    }
+                }
+                
+                // Add totals with colors
+                row.push(totalSetor, totalTarik, siswa.saldo);
+                rowColors.push('green', 'red', 'blue'); // Green for total deposits, red for total withdrawals, blue for balance
+                
+                sheetData.push(row);
+                colorData.push(rowColors);
+            });
+            
+            return { sheetData, colorData };
+        }
+
+        // Apply colors to worksheet
+        function applyColorsToWorksheet(worksheet, colorData) {
+            if (!worksheet['!cols']) worksheet['!cols'] = [];
+            if (!worksheet['!rows']) worksheet['!rows'] = [];
+            
+            // Define color styles
+            const greenStyle = {
+                font: { color: { rgb: "00AA00" }, bold: true },
+                fill: { fgColor: { rgb: "E8F5E8" } }
+            };
+            
+            const redStyle = {
+                font: { color: { rgb: "CC0000" }, bold: true },
+                fill: { fgColor: { rgb: "FFE8E8" } }
+            };
+            
+            const blueStyle = {
+                font: { color: { rgb: "0066CC" }, bold: true },
+                fill: { fgColor: { rgb: "E8F0FF" } }
+            };
+            
+            const mixedStyle = {
+                font: { color: { rgb: "FF6600" }, bold: true },
+                fill: { fgColor: { rgb: "FFF0E8" } }
+            };
+            
+            // Apply colors to cells
+            colorData.forEach((rowColors, rowIndex) => {
+                if (rowColors) {
+                    rowColors.forEach((color, colIndex) => {
+                        if (color) {
+                            const cellAddress = XLSX.utils.encode_cell({ r: rowIndex, c: colIndex });
+                            if (worksheet[cellAddress]) {
+                                switch (color) {
+                                    case 'green':
+                                        worksheet[cellAddress].s = greenStyle;
+                                        break;
+                                    case 'red':
+                                        worksheet[cellAddress].s = redStyle;
+                                        break;
+                                    case 'blue':
+                                        worksheet[cellAddress].s = blueStyle;
+                                        break;
+                                    case 'mixed':
+                                        worksheet[cellAddress].s = mixedStyle;
+                                        break;
+                                }
+                            }
+                        }
+                    });
+                }
+            });
+        }
+
+        // Generate Excel data for Rekap
+        function generateRekapExcelData() {
+            const bulan = document.getElementById('unduhBulan').value;
+            const tahun = document.getElementById('unduhTahun').value;
+            const namaSekolah = document.getElementById('namaSekolahBintang').value || 'Nama Sekolah';
+            const kelas = document.getElementById('kelasBintang').value || 'Kelas';
+            const waliKelas = document.getElementById('waliKelasBintang').value || 'Wali Kelas';
+            
+            const namaBulan = ['', 'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 
+                              'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+            
+            // Filter transaksi berdasarkan periode
+            let transaksiFiltered;
+            let periode;
+            
+            if (bulan === 'all' || tahun === 'all') {
+                transaksiFiltered = transaksiData;
+                periode = 'SEMUA TRANSAKSI';
+            } else {
+                transaksiFiltered = transaksiData.filter(t => {
+                    const tanggalTransaksi = new Date(t.tanggal);
+                    return tanggalTransaksi.getMonth() + 1 === parseInt(bulan) && tanggalTransaksi.getFullYear() === parseInt(tahun);
+                });
+                periode = `${namaBulan[parseInt(bulan)]} ${tahun}`;
+            }
+            
+            // Group transaksi by siswa
+            const rekapPerSiswa = {};
+            transaksiFiltered.forEach(t => {
+                if (!rekapPerSiswa[t.siswaId]) {
+                    rekapPerSiswa[t.siswaId] = {
+                        nama: t.nama,
+                        totalSetor: 0,
+                        totalTarik: 0,
+                        jumlahTransaksi: 0
+                    };
+                }
+                
+                if (t.jenis === 'setor') {
+                    rekapPerSiswa[t.siswaId].totalSetor += t.jumlah;
+                } else {
+                    rekapPerSiswa[t.siswaId].totalTarik += t.jumlah;
+                }
+                rekapPerSiswa[t.siswaId].jumlahTransaksi++;
+            });
+            
+            // Build sheet data with color information
+            const sheetData = [];
+            const colorData = [];
+            
+            // Header info
+            sheetData.push(['REKAP TRANSAKSI']);
+            colorData.push([null]);
+            sheetData.push([periode]);
+            colorData.push([null]);
+            sheetData.push([]);
+            colorData.push([]);
+            sheetData.push([`Sekolah: ${namaSekolah}`]);
+            colorData.push([null]);
+            sheetData.push([`Kelas: ${kelas}`]);
+            colorData.push([null]);
+            sheetData.push([`Wali Kelas: ${waliKelas}`]);
+            colorData.push([null]);
+            sheetData.push([]);
+            colorData.push([]);
+            
+            // Table header
+            sheetData.push(['NO', 'NAMA SISWA', 'SETOR', 'TARIK', 'JUMLAH TRANSAKSI', 'SALDO AKHIR']);
+            colorData.push([null, null, null, null, null, null]);
+            
+            // Data rows
+            siswaData.forEach((siswa, index) => {
+                const rekap = rekapPerSiswa[siswa.id] || { totalSetor: 0, totalTarik: 0, jumlahTransaksi: 0 };
+                sheetData.push([
+                    index + 1,
+                    siswa.nama,
+                    rekap.totalSetor,
+                    rekap.totalTarik,
+                    rekap.jumlahTransaksi,
+                    siswa.saldo
+                ]);
+                // Colors: no color for number and name, green for setor, red for tarik, no color for transaction count, blue for balance
+                colorData.push([null, null, 'green', 'red', null, 'blue']);
+            });
+            
+            const workbook = XLSX.utils.book_new();
+            const worksheet = XLSX.utils.aoa_to_sheet(sheetData);
+            applyColorsToWorksheet(worksheet, colorData);
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Rekap');
+            
+            return workbook;
+        }
+
+        // Generate PDF for Riwayat
+        function generateRiwayatPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF('l', 'mm', 'legal'); // landscape legal size (356 x 216 mm)
+            
+            const bulan = document.getElementById('unduhBulan').value;
+            const tahun = document.getElementById('unduhTahun').value;
+            const namaSekolah = document.getElementById('namaSekolahBintang').value || 'Nama Sekolah';
+            const kelas = document.getElementById('kelasBintang').value || 'Kelas';
+            const waliKelas = document.getElementById('waliKelasBintang').value || 'Wali Kelas';
+            
+            const namaBulan = ['', 'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 
+                              'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+            
+            if (bulan === 'all' || tahun === 'all') {
+                // Generate PDF for all months with transactions
+                const uniqueMonthsYears = getUniqueMonthsYears();
+                let pageCount = 0;
+                
+                // Add main title for all transactions
+                doc.setFontSize(16);
+                doc.text('RIWAYAT TRANSAKSI : SEMUA TRANSAKSI', 20, 20);
+                doc.addPage();
+                
+                uniqueMonthsYears.forEach(monthYear => {
+                    const [month, year] = monthYear.split('-');
+                    const monthInt = parseInt(month);
+                    const yearInt = parseInt(year);
+                    
+                    if (pageCount > 0) {
+                        doc.addPage();
+                    }
+                    
+                    generateRiwayatPDFPage(doc, monthInt, yearInt, namaSekolah, kelas, waliKelas, namaBulan, true);
+                    pageCount++;
+                });
+            } else {
+                // Generate PDF for selected month
+                generateRiwayatPDFPage(doc, parseInt(bulan), parseInt(tahun), namaSekolah, kelas, waliKelas, namaBulan, false);
+            }
+            
+            return doc;
+        }
+
+        // Generate PDF page for riwayat
+        function generateRiwayatPDFPage(doc, bulan, tahun, namaSekolah, kelas, waliKelas, namaBulan, isAllTransactions = false) {
+            let yPos = 10;
+            
+            // Header with attractive colors - more compact
+            if (isAllTransactions) {
+                doc.setFontSize(10);
+                doc.setTextColor(0, 102, 204); // Blue color
+                doc.text(`TRANSAKSI : ${namaBulan[bulan]} ${tahun}`, 10, yPos);
+                yPos += 6;
+            } else {
+                doc.setFontSize(14);
+                doc.setTextColor(0, 102, 204); // Blue color
+                doc.text('RIWAYAT TRANSAKSI', 10, yPos);
+                yPos += 6;
+                
+                doc.setFontSize(12);
+                doc.setTextColor(46, 125, 50); // Green color
+                doc.text(`${namaBulan[bulan]} ${tahun}`, 10, yPos);
+                yPos += 6;
+            }
+            
+            // School info with colors - more compact
+            doc.setFontSize(8);
+            doc.setTextColor(0, 0, 0); // Black
+            doc.text(`Sekolah: ${namaSekolah}`, 10, yPos);
+            yPos += 4;
+            doc.text(`Kelas: ${kelas}`, 10, yPos);
+            yPos += 4;
+            doc.text(`Wali Kelas: ${waliKelas}`, 10, yPos);
+            yPos += 8;
+            
+            // Get number of days in month
+            const jumlahHari = new Date(tahun, bulan, 0).getDate();
+            
+            // Filter and group transactions by date
+            const transaksiFiltered = transaksiData.filter(t => {
+                const tanggalTransaksi = new Date(t.tanggal);
+                return tanggalTransaksi.getMonth() + 1 === bulan && tanggalTransaksi.getFullYear() === tahun;
+            });
+            
+            const transaksiGrouped = {};
+            transaksiFiltered.forEach(t => {
+                const tanggalTransaksi = new Date(t.tanggal);
+                const hari = tanggalTransaksi.getDate();
+                
+                if (!transaksiGrouped[t.siswaId]) {
+                    transaksiGrouped[t.siswaId] = {};
+                }
+                
+                if (!transaksiGrouped[t.siswaId][hari]) {
+                    transaksiGrouped[t.siswaId][hari] = {
+                        setor: 0,
+                        tarik: 0
+                    };
+                }
+                
+                if (t.jenis === 'setor') {
+                    transaksiGrouped[t.siswaId][hari].setor += t.jumlah;
+                } else {
+                    transaksiGrouped[t.siswaId][hari].tarik += t.jumlah;
+                }
+            });
+            
+            // Calculate optimal column widths for landscape Legal (356mm width)
+            const pageWidth = 356;
+            const margin = 10; // Reduced margin
+            const availableWidth = pageWidth - (margin * 2); // 336mm available
+            
+            // Optimized column widths for better fit
+            const noWidth = 8;
+            const nameWidth = 35; // Reduced name width
+            const setorWidth = 25; // Reduced
+            const tarikWidth = 25; // Reduced
+            const saldoWidth = 25; // Reduced
+            const fixedWidth = noWidth + nameWidth + setorWidth + tarikWidth + saldoWidth;
+            
+            // Calculate day column width with better distribution
+            const remainingWidth = availableWidth - fixedWidth;
+            let dayWidth = remainingWidth / jumlahHari;
+            
+            // Ensure minimum day width and adjust other columns if needed
+            if (dayWidth < 6) {
+                dayWidth = 6;
+                // Recalculate with minimum day width
+                const totalDayWidth = dayWidth * jumlahHari;
+                const remainingForFixed = availableWidth - totalDayWidth;
+                
+                // Proportionally reduce fixed columns
+                const scale = remainingForFixed / fixedWidth;
+                const adjustedNoWidth = Math.max(6, noWidth * scale);
+                const adjustedNameWidth = Math.max(25, nameWidth * scale);
+                const adjustedSetorWidth = Math.max(20, setorWidth * scale);
+                const adjustedTarikWidth = Math.max(20, tarikWidth * scale);
+                const adjustedSaldoWidth = Math.max(20, saldoWidth * scale);
+            } else {
+                var adjustedNoWidth = noWidth;
+                var adjustedNameWidth = nameWidth;
+                var adjustedSetorWidth = setorWidth;
+                var adjustedTarikWidth = tarikWidth;
+                var adjustedSaldoWidth = saldoWidth;
+            }
+            
+            // Table settings - smaller font for better fit
+            const rowHeight = 6; // Reduced row height
+            doc.setFontSize(6); // Smaller font
+            
+            // Header row with attractive gradient-like background
+            let xPos = margin;
+            const headerY = yPos;
+            
+            // Draw header background with blue gradient effect
+            doc.setFillColor(70, 130, 180); // Steel blue
+            doc.rect(xPos, headerY - 3, availableWidth, rowHeight, 'F');
+            
+            // Header borders and text
+            doc.setDrawColor(0, 0, 0);
+            doc.setLineWidth(0.1);
+            doc.setTextColor(255, 255, 255); // White text for header
+            
+            // NO column
+            doc.rect(xPos, headerY - 3, adjustedNoWidth, rowHeight);
+            doc.text('NO', xPos + 1, headerY + 1);
+            xPos += adjustedNoWidth;
+            
+            // NAME column
+            doc.rect(xPos, headerY - 3, adjustedNameWidth, rowHeight);
+            doc.text('NAMA SISWA', xPos + 1, headerY + 1);
+            xPos += adjustedNameWidth;
+            
+            // Day columns
+            for (let i = 1; i <= jumlahHari; i++) {
+                doc.rect(xPos, headerY - 3, dayWidth, rowHeight);
+                const dayText = i.toString();
+                const textWidth = doc.getTextWidth(dayText);
+                doc.text(dayText, xPos + (dayWidth - textWidth) / 2, headerY + 1);
+                xPos += dayWidth;
+            }
+            
+            // SETOR column
+            doc.rect(xPos, headerY - 3, adjustedSetorWidth, rowHeight);
+            doc.text('TOTAL SETOR', xPos + 1, headerY + 1);
+            xPos += adjustedSetorWidth;
+            
+            // TARIK column
+            doc.rect(xPos, headerY - 3, adjustedTarikWidth, rowHeight);
+            doc.text('TOTAL TARIK', xPos + 1, headerY + 1);
+            xPos += adjustedTarikWidth;
+            
+            // SALDO column
+            doc.rect(xPos, headerY - 3, adjustedSaldoWidth, rowHeight);
+            doc.text('SALDO AKHIR', xPos + 1, headerY + 1);
+            
+            yPos += rowHeight;
+            
+            // Data rows
+            siswaData.forEach((siswa, index) => {
+                // Check if need new page (legal height is 216mm)
+                if (yPos > 190) {
+                    doc.addPage();
+                    yPos = 10;
+                    
+                    // Redraw header on new page
+                    xPos = margin;
+                    doc.setFillColor(70, 130, 180);
+                    doc.rect(xPos, yPos - 3, availableWidth, rowHeight, 'F');
+                    doc.setTextColor(255, 255, 255);
+                    
+                    // Header borders
+                    doc.setDrawColor(0, 0, 0);
+                    doc.setLineWidth(0.1);
+                    
+                    // Header text
+                    doc.rect(xPos, yPos - 3, adjustedNoWidth, rowHeight);
+                    doc.text('NO', xPos + 1, yPos + 1);
+                    xPos += adjustedNoWidth;
+                    
+                    doc.rect(xPos, yPos - 3, adjustedNameWidth, rowHeight);
+                    doc.text('NAMA SISWA', xPos + 1, yPos + 1);
+                    xPos += adjustedNameWidth;
+                    
+                    for (let i = 1; i <= jumlahHari; i++) {
+                        doc.rect(xPos, yPos - 3, dayWidth, rowHeight);
+                        const dayText = i.toString();
+                        const textWidth = doc.getTextWidth(dayText);
+                        doc.text(dayText, xPos + (dayWidth - textWidth) / 2, yPos + 1);
+                        xPos += dayWidth;
+                    }
+                    
+                    doc.rect(xPos, yPos - 3, adjustedSetorWidth, rowHeight);
+                    doc.text('TOTAL SETOR', xPos + 1, yPos + 1);
+                    xPos += adjustedSetorWidth;
+                    
+                    doc.rect(xPos, yPos - 3, adjustedTarikWidth, rowHeight);
+                    doc.text('TOTAL TARIK', xPos + 1, yPos + 1);
+                    xPos += adjustedTarikWidth;
+                    
+                    doc.rect(xPos, yPos - 3, adjustedSaldoWidth, rowHeight);
+                    doc.text('SALDO AKHIR', xPos + 1, yPos + 1);
+                    
+                    yPos += rowHeight;
+                }
+                
+                xPos = margin;
+                const currentRowY = yPos - 3;
+                
+                // Calculate totals for this student
+                let totalSetor = 0;
+                let totalTarik = 0;
+                
+                // Calculate totals from transactions
+                Object.values(transaksiGrouped[siswa.id] || {}).forEach(transaksi => {
+                    totalSetor += transaksi.setor;
+                    totalTarik += transaksi.tarik;
+                });
+                
+                // Alternate row colors with attractive scheme
+                if (index % 2 === 0) {
+                    doc.setFillColor(240, 248, 255); // Light blue
+                } else {
+                    doc.setFillColor(248, 255, 240); // Light green
+                }
+                doc.rect(xPos, currentRowY, availableWidth, rowHeight, 'F');
+                
+                // Set text color back to black for data
+                doc.setTextColor(0, 0, 0);
+                
+                // NO column
+                doc.rect(xPos, currentRowY, adjustedNoWidth, rowHeight);
+                doc.text((index + 1).toString(), xPos + 1, yPos + 1);
+                xPos += adjustedNoWidth;
+                
+                // NAME column
+                doc.rect(xPos, currentRowY, adjustedNameWidth, rowHeight);
+                const maxNameLength = Math.floor(adjustedNameWidth / 1.5);
+                const displayName = siswa.nama.length > maxNameLength ? 
+                    siswa.nama.substring(0, maxNameLength - 2) + '..' : siswa.nama;
+                doc.text(displayName, xPos + 1, yPos + 1);
+                xPos += adjustedNameWidth;
+                
+                // Day columns with colored backgrounds for transactions
+                for (let hari = 1; hari <= jumlahHari; hari++) {
+                    const transaksiHari = transaksiGrouped[siswa.id] && transaksiGrouped[siswa.id][hari];
+                    
+                    // Draw cell background based on transaction type
+                    if (transaksiHari) {
+                        const setor = transaksiHari.setor;
+                        const tarik = transaksiHari.tarik;
+                        
+                        if (setor > 0 && tarik > 0) {
+                            // Both setor and tarik - yellow background
+                            doc.setFillColor(255, 255, 200);
+                            doc.rect(xPos, currentRowY, dayWidth, rowHeight, 'F');
+                        } else if (setor > 0) {
+                            // Only setor - light green background
+                            doc.setFillColor(200, 255, 200);
+                            doc.rect(xPos, currentRowY, dayWidth, rowHeight, 'F');
+                        } else if (tarik > 0) {
+                            // Only tarik - light red background
+                            doc.setFillColor(255, 200, 200);
+                            doc.rect(xPos, currentRowY, dayWidth, rowHeight, 'F');
+                        }
+                    }
+                    
+                    // Draw cell border
+                    doc.rect(xPos, currentRowY, dayWidth, rowHeight);
+                    
+                    // Add transaction text
+                    if (transaksiHari) {
+                        const setor = transaksiHari.setor;
+                        const tarik = transaksiHari.tarik;
+                        
+                        let displayText = '';
+                        if (setor > 0 && tarik > 0) {
+                            displayText = 'S+T';
+                            doc.setTextColor(255, 140, 0); // Orange for mixed
+                        } else if (setor > 0) {
+                            displayText = setor >= 1000 ? `${Math.round(setor/1000)}k` : setor.toString();
+                            doc.setTextColor(0, 150, 0); // Green for setor
+                        } else if (tarik > 0) {
+                            displayText = tarik >= 1000 ? `${Math.round(tarik/1000)}k` : tarik.toString();
+                            doc.setTextColor(200, 0, 0); // Red for tarik
+                        }
+                        
+                        if (displayText) {
+                            const textWidth = doc.getTextWidth(displayText);
+                            doc.text(displayText, xPos + (dayWidth - textWidth) / 2, yPos + 1);
+                        }
+                    } else {
+                        doc.setTextColor(128, 128, 128); // Gray for no transaction
+                        const textWidth = doc.getTextWidth('-');
+                        doc.text('-', xPos + (dayWidth - textWidth) / 2, yPos + 1);
+                    }
+                    
+                    // Reset text color
+                    doc.setTextColor(0, 0, 0);
+                    xPos += dayWidth;
+                }
+                
+                // SETOR column with green background
+                doc.setFillColor(230, 255, 230);
+                doc.rect(xPos, currentRowY, adjustedSetorWidth, rowHeight, 'F');
+                doc.rect(xPos, currentRowY, adjustedSetorWidth, rowHeight);
+                if (totalSetor > 0) {
+                    doc.setTextColor(0, 150, 0); // Green text
+                    const setorText = `Rp ${totalSetor.toLocaleString('id-ID')}`;
+                    doc.text(setorText, xPos + 1, yPos + 1);
+                    doc.setTextColor(0, 0, 0); // Reset to black
+                } else {
+                    doc.setTextColor(128, 128, 128);
+                    doc.text('-', xPos + 1, yPos + 1);
+                    doc.setTextColor(0, 0, 0);
+                }
+                xPos += adjustedSetorWidth;
+                
+                // TARIK column with red background
+                doc.setFillColor(255, 230, 230);
+                doc.rect(xPos, currentRowY, adjustedTarikWidth, rowHeight, 'F');
+                doc.rect(xPos, currentRowY, adjustedTarikWidth, rowHeight);
+                if (totalTarik > 0) {
+                    doc.setTextColor(200, 0, 0); // Red text
+                    const tarikText = `Rp ${totalTarik.toLocaleString('id-ID')}`;
+                    doc.text(tarikText, xPos + 1, yPos + 1);
+                    doc.setTextColor(0, 0, 0); // Reset to black
+                } else {
+                    doc.setTextColor(128, 128, 128);
+                    doc.text('-', xPos + 1, yPos + 1);
+                    doc.setTextColor(0, 0, 0);
+                }
+                xPos += adjustedTarikWidth;
+                
+                // SALDO column with blue background
+                doc.setFillColor(230, 240, 255);
+                doc.rect(xPos, currentRowY, adjustedSaldoWidth, rowHeight, 'F');
+                doc.rect(xPos, currentRowY, adjustedSaldoWidth, rowHeight);
+                doc.setTextColor(0, 102, 204); // Blue text
+                const saldoText = `Rp ${siswa.saldo.toLocaleString('id-ID')}`;
+                doc.text(saldoText, xPos + 1, yPos + 1);
+                doc.setTextColor(0, 0, 0); // Reset to black
+                
+                yPos += rowHeight;
+            });
+            
+            // Add legend at the bottom
+            yPos += 8;
+            if (yPos > 195) {
+                doc.addPage();
+                yPos = 15;
+            }
+            
+            doc.setFontSize(6);
+            doc.setTextColor(0, 0, 0);
+            doc.text('KETERANGAN:', 10, yPos);
+            yPos += 4;
+            
+            // Green box for setor
+            doc.setFillColor(200, 255, 200);
+            doc.rect(10, yPos - 2, 3, 2, 'F');
+            doc.rect(10, yPos - 2, 3, 2);
+            doc.text('= Setor Uang', 15, yPos);
+            yPos += 4;
+            
+            // Red box for tarik
+            doc.setFillColor(255, 200, 200);
+            doc.rect(10, yPos - 2, 3, 2, 'F');
+            doc.rect(10, yPos - 2, 3, 2);
+            doc.text('= Tarik Uang', 15, yPos);
+            yPos += 4;
+            
+            // Yellow box for both
+            doc.setFillColor(255, 255, 200);
+            doc.rect(10, yPos - 2, 3, 2, 'F');
+            doc.rect(10, yPos - 2, 3, 2);
+            doc.text('= Setor + Tarik', 15, yPos);
+        }
+
+        // Generate PDF for Rekap
+        function generateRekapPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            
+            const bulan = document.getElementById('unduhBulan').value;
+            const tahun = document.getElementById('unduhTahun').value;
+            const namaSekolah = document.getElementById('namaSekolahBintang').value || 'Nama Sekolah';
+            const kelas = document.getElementById('kelasBintang').value || 'Kelas';
+            const waliKelas = document.getElementById('waliKelasBintang').value || 'Wali Kelas';
+            
+            const namaBulan = ['', 'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 
+                              'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+            
+            let periode;
+            if (bulan === 'all' || tahun === 'all') {
+                periode = 'SEMUA TRANSAKSI';
+            } else {
+                periode = `${namaBulan[parseInt(bulan)]} ${tahun}`;
+            }
+            
+            let yPos = 20;
+            
+            // Header
+            doc.setFontSize(16);
+            doc.text('REKAP TRANSAKSI', 20, yPos);
+            yPos += 10;
+            
+            doc.setFontSize(14);
+            doc.text(periode, 20, yPos);
+            yPos += 15;
+            
+            doc.setFontSize(10);
+            doc.text(`Sekolah: ${namaSekolah}`, 20, yPos);
+            yPos += 5;
+            doc.text(`Kelas: ${kelas}`, 20, yPos);
+            yPos += 5;
+            doc.text(`Wali Kelas: ${waliKelas}`, 20, yPos);
+            yPos += 15;
+            
+            // Table header
+            doc.setFontSize(9);
+            const headers = ['NO', 'NAMA SISWA', 'SETOR', 'TARIK', 'JML TRX', 'SALDO'];
+            let xPos = 20;
+            const colWidths = [15, 50, 25, 25, 20, 25];
+            
+            headers.forEach((header, i) => {
+                doc.text(header, xPos, yPos);
+                xPos += colWidths[i];
+            });
+            yPos += 8;
+            
+            // Draw line
+            doc.line(20, yPos, 180, yPos);
+            yPos += 5;
+            
+            // Filter transactions
+            let transaksiFiltered;
+            if (bulan === 'all' || tahun === 'all') {
+                transaksiFiltered = transaksiData;
+            } else {
+                transaksiFiltered = transaksiData.filter(t => {
+                    const tanggalTransaksi = new Date(t.tanggal);
+                    return tanggalTransaksi.getMonth() + 1 === parseInt(bulan) && tanggalTransaksi.getFullYear() === parseInt(tahun);
+                });
+            }
+            
+            // Group transactions by student
+            const rekapPerSiswa = {};
+            transaksiFiltered.forEach(t => {
+                if (!rekapPerSiswa[t.siswaId]) {
+                    rekapPerSiswa[t.siswaId] = {
+                        nama: t.nama,
+                        totalSetor: 0,
+                        totalTarik: 0,
+                        jumlahTransaksi: 0
+                    };
+                }
+                
+                if (t.jenis === 'setor') {
+                    rekapPerSiswa[t.siswaId].totalSetor += t.jumlah;
+                } else {
+                    rekapPerSiswa[t.siswaId].totalTarik += t.jumlah;
+                }
+                rekapPerSiswa[t.siswaId].jumlahTransaksi++;
+            });
+            
+            // Data rows
+            siswaData.forEach((siswa, index) => {
+                const rekap = rekapPerSiswa[siswa.id] || { totalSetor: 0, totalTarik: 0, jumlahTransaksi: 0 };
+                
+                xPos = 20;
+                doc.text((index + 1).toString(), xPos, yPos);
+                xPos += colWidths[0];
+                
+                doc.text(siswa.nama.substring(0, 20), xPos, yPos); // Limit name length
+                xPos += colWidths[1];
+                
+                doc.text(rekap.totalSetor.toLocaleString('id-ID'), xPos, yPos);
+                xPos += colWidths[2];
+                
+                doc.text(rekap.totalTarik.toLocaleString('id-ID'), xPos, yPos);
+                xPos += colWidths[3];
+                
+                doc.text(rekap.jumlahTransaksi.toString(), xPos, yPos);
+                xPos += colWidths[4];
+                
+                doc.text(siswa.saldo.toLocaleString('id-ID'), xPos, yPos);
+                
+                yPos += 6;
+                
+                // Add new page if needed
+                if (yPos > 270) {
+                    doc.addPage();
+                    yPos = 20;
+                }
+            });
+            
+            return doc;
+        }
+
+        // Download functions - OPTIMIZED FOR ANDROID
+        function unduhFile(jenis, format) {
+            const bulan = document.getElementById('unduhBulan').value;
+            const tahun = document.getElementById('unduhTahun').value;
+            
+            const namaBulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 
+                              'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            
+            let periode;
+            if (bulan === 'all' || tahun === 'all') {
+                periode = 'Semua_Transaksi';
+            } else {
+                periode = `${namaBulan[parseInt(bulan)]}_${tahun}`;
+            }
+            
+            const namaFile = `${jenis}_${periode}`;
+            
+            try {
+                if (format === 'xlsx' || format === 'xls' || format === 'csv') {
+                    let workbook;
+                    if (jenis === 'riwayat') {
+                        workbook = generateRiwayatExcelData();
+                    } else {
+                        workbook = generateRekapExcelData();
+                    }
+                    
+                    let bookType, mimeType, extension;
+                    
+                    // Set format-specific properties
+                    if (format === 'xlsx') {
+                        bookType = 'xlsx';
+                        mimeType = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+                        extension = 'xlsx';
+                    } else if (format === 'xls') {
+                        bookType = 'xls';
+                        mimeType = 'application/vnd.ms-excel';
+                        extension = 'xls';
+                    } else if (format === 'csv') {
+                        bookType = 'csv';
+                        mimeType = 'text/csv;charset=utf-8';
+                        extension = 'csv';
+                    }
+                    
+                    // Generate file with proper format
+                    const wbout = XLSX.write(workbook, {
+                        bookType: bookType,
+                        type: 'array',
+                        compression: format === 'xlsx'
+                    });
+                    
+                    // Create blob with proper MIME type
+                    const blob = new Blob([wbout], { type: mimeType });
+                    
+                    // ANDROID-OPTIMIZED DOWNLOAD
+                    downloadFileAndroid(blob, `${namaFile}.${extension}`, mimeType);
+                    
+                } else if (format === 'pdf') {
+                    let doc;
+                    if (jenis === 'riwayat') {
+                        doc = generateRiwayatPDF();
+                    } else {
+                        doc = generateRekapPDF();
+                    }
+                    
+                    // ANDROID-OPTIMIZED PDF DOWNLOAD
+                    const pdfBlob = doc.output('blob');
+                    downloadFileAndroid(pdfBlob, `${namaFile}.pdf`, 'application/pdf');
+                }
+                
+                // Show success message with proper extension
+                let fileExtension = format.toUpperCase();
+                if (format === 'csv') {
+                    fileExtension = 'CSV (EXCEL)';
+                }
+                
+                // Play download success sound
+                playDownloadSound();
+                
+                // Android-specific success message
+                showAndroidDownloadMessage(namaFile, format);
+                
+            } catch (error) {
+                console.error('Error generating file:', error);
+                alert('❌ TERJADI KESALAHAN SAAT MEMBUAT FILE.\n\n📱 TIPS ANDROID:\n• Pastikan browser memiliki izin download\n• Coba gunakan Chrome atau Firefox\n• Periksa ruang penyimpanan');
+            }
+            
+            // Close modal
+            if (jenis === 'riwayat') {
+                tutupModalUnduh('modalUnduhRiwayat');
+            } else {
+                tutupModalUnduh('modalUnduhRekap');
+            }
+        }
+
+        // ANDROID-OPTIMIZED DOWNLOAD FUNCTION
+        function downloadFileAndroid(blob, filename, mimeType) {
+            // Method 1: Try modern download API (works on most Android browsers)
+            if (window.navigator && window.navigator.msSaveOrOpenBlob) {
+                // IE/Edge
+                window.navigator.msSaveOrOpenBlob(blob, filename);
+                return;
+            }
+            
+            // Method 2: Standard download (works on Chrome, Firefox Android)
+            try {
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.style.display = 'none';
+                a.href = url;
+                a.download = filename;
+                
+                // Add to DOM temporarily
+                document.body.appendChild(a);
+                
+                // Trigger download with user gesture
+                a.click();
+                
+                // Clean up
+                setTimeout(() => {
+                    document.body.removeChild(a);
+                    window.URL.revokeObjectURL(url);
+                }, 100);
+                
+            } catch (error) {
+                console.error('Standard download failed, trying fallback:', error);
+                
+                // Method 3: Fallback for older Android browsers
+                try {
+                    const url = window.URL.createObjectURL(blob);
+                    const newWindow = window.open(url, '_blank');
+                    
+                    if (!newWindow) {
+                        // If popup blocked, show manual download link
+                        showManualDownloadLink(url, filename);
+                    }
+                    
+                    setTimeout(() => {
+                        window.URL.revokeObjectURL(url);
+                    }, 10000);
+                    
+                } catch (fallbackError) {
+                    console.error('All download methods failed:', fallbackError);
+                    alert('❌ DOWNLOAD GAGAL!\n\n📱 SOLUSI:\n1. Gunakan Chrome atau Firefox\n2. Aktifkan download di pengaturan browser\n3. Pastikan ada ruang penyimpanan');
+                }
+            }
+        }
+
+        // Show manual download link if automatic download fails
+        function showManualDownloadLink(url, filename) {
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-lg p-6 w-full max-w-md">
+                    <h3 class="text-lg font-semibold text-sky-dark mb-4">📱 DOWNLOAD MANUAL</h3>
+                    <p class="text-gray-600 mb-4">Klik tombol di bawah untuk mendownload file:</p>
+                    <a href="${url}" download="${filename}" class="w-full bg-green-500 hover:bg-green-600 text-white p-3 rounded-lg flex items-center justify-center gap-2 mb-4 block text-center">
+                        <span>📥</span>
+                        <span>DOWNLOAD ${filename.toUpperCase()}</span>
+                    </a>
+                    <button onclick="this.parentElement.parentElement.remove()" class="w-full bg-gray-300 hover:bg-gray-400 text-gray-700 py-2 rounded-lg font-medium">
+                        Tutup
+                    </button>
+                </div>
+            `;
+            document.body.appendChild(modal);
+        }
+
+        // Android-specific success message
+        function showAndroidDownloadMessage(namaFile, format) {
+            const formatName = format === 'csv' ? 'CSV (EXCEL)' : format.toUpperCase();
+            
+            const modal = document.createElement('div');
+            modal.className = 'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4';
+            modal.innerHTML = `
+                <div class="bg-white rounded-lg p-6 w-full max-w-md">
+                    <div class="text-center">
+                        <div class="text-4xl mb-4">✅</div>
+                        <h3 class="text-lg font-semibold text-green-600 mb-2">DOWNLOAD BERHASIL!</h3>
+                        <p class="text-gray-600 mb-4">File <strong>${namaFile.toUpperCase()}.${formatName}</strong> telah didownload</p>
+                        
+                        <div class="bg-blue-50 rounded-lg p-4 mb-4 text-left">
+                            <h4 class="font-semibold text-blue-800 mb-2">📱 CARA MEMBUKA DI ANDROID:</h4>
+                            <div class="text-sm text-blue-700 space-y-1">
+                                ${format === 'pdf' ? 
+                                    '<div>• Buka dengan PDF Reader atau Chrome</div><div>• File tersimpan di folder Download</div>' :
+                                    '<div>• Buka dengan Microsoft Excel</div><div>• Atau gunakan Google Sheets</div><div>• File tersimpan di folder Download</div>'
+                                }
+                            </div>
+                        </div>
+                        
+                        <button onclick="this.parentElement.parentElement.remove()" class="w-full bg-sky-500 hover:bg-sky-600 text-white py-2 rounded-lg font-medium">
+                            OK, MENGERTI
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.body.appendChild(modal);
+            
+            // Auto close after 8 seconds
+            setTimeout(() => {
+                if (document.body.contains(modal)) {
+                    modal.remove();
+                }
+            }, 8000);
+        }
+
+        // Generate detailed recap report
+        function generateRekapReport() {
+            const bulan = document.getElementById('unduhBulan').value;
+            const tahun = document.getElementById('unduhTahun').value;
+            const namaSekolah = document.getElementById('namaSekolahBintang').value || '[NAMA SEKOLAH]';
+            const kelas = document.getElementById('kelasBintang').value || '[KELAS]';
+            const waliKelas = document.getElementById('waliKelasBintang').value || '[NAMA WALI KELAS]';
+            
+            const namaBulan = ['', 'JANUARI', 'FEBRUARI', 'MARET', 'APRIL', 'MEI', 'JUNI', 
+                              'JULI', 'AGUSTUS', 'SEPTEMBER', 'OKTOBER', 'NOVEMBER', 'DESEMBER'];
+            
+            let periode;
+            let transaksiFiltered;
+            
+            if (bulan === 'all' || tahun === 'all') {
+                periode = 'SEMUA TRANSAKSI';
+                transaksiFiltered = transaksiData;
+            } else {
+                periode = `${namaBulan[parseInt(bulan)]} ${tahun}`;
+                transaksiFiltered = transaksiData.filter(t => {
+                    const tanggalTransaksi = new Date(t.tanggal);
+                    return tanggalTransaksi.getMonth() + 1 === parseInt(bulan) && tanggalTransaksi.getFullYear() === parseInt(tahun);
+                });
+            }
+            
+            // Group transaksi by siswa
+            const rekapPerSiswa = {};
+            transaksiFiltered.forEach(t => {
+                if (!rekapPerSiswa[t.siswaId]) {
+                    rekapPerSiswa[t.siswaId] = {
+                        nama: t.nama,
+                        totalSetor: 0,
+                        totalTarik: 0
+                    };
+                }
+                
+                if (t.jenis === 'setor') {
+                    rekapPerSiswa[t.siswaId].totalSetor += t.jumlah;
+                } else {
+                    rekapPerSiswa[t.siswaId].totalTarik += t.jumlah;
+                }
+            });
+            
+            // Generate report text
+            let report = `NAMA SEKOLAH : ${namaSekolah}\n`;
+            report += `KELAS : ${kelas}\n`;
+            report += `NAMA WALI KELAS : ${waliKelas}\n\n`;
+            report += `=== REKAP TABUNGAN : ${periode} ===\n\n`;
+            
+            siswaData.forEach((siswa, index) => {
+                const rekap = rekapPerSiswa[siswa.id] || { totalSetor: 0, totalTarik: 0 };
+                const saldoAkhir = siswa.saldo;
+                
+                report += `${index + 1}. ${siswa.nama.toUpperCase()} :\n`;
+                report += `SETOR : Rp ${rekap.totalSetor.toLocaleString('id-ID')}\n`;
+                report += `TARIK : Rp ${rekap.totalTarik.toLocaleString('id-ID')}\n`;
+                report += `SALDO AKHIR : Rp ${saldoAkhir.toLocaleString('id-ID')}\n\n`;
+            });
+            
+            report += `Laporan rekap ini dibuat oleh aplikasi tabungan digital`;
+            
+            return report;
+        }
+
+        // Share functions
+        function kirimViaEmail() {
+            const namaSekolah = document.getElementById('namaSekolahBintang').value || 'Sekolah';
+            const kelas = document.getElementById('kelasBintang').value || 'Kelas';
+            
+            const subject = `Laporan Rekap Tabungan - ${namaSekolah} ${kelas}`;
+            const body = generateRekapReport();
+            
+            const mailtoLink = `mailto:?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+            window.open(mailtoLink, '_blank');
+            
+            tutupModalUnduh('modalKirimLaporan');
+        }
+
+        function kirimViaWhatsApp() {
+            const message = generateRekapReport();
+            
+            const whatsappLink = `https://wa.me/?text=${encodeURIComponent(message)}`;
+            window.open(whatsappLink, '_blank');
+            
+            tutupModalUnduh('modalKirimLaporan');
+        }
+
+
+
+        // Add event listeners for autosave
+        function addAutosaveListeners() {
+            // Save when school info changes - star tab only
+            document.getElementById('namaSekolahBintang').addEventListener('input', function() {
+                triggerAutosave();
+            });
+            document.getElementById('kelasBintang').addEventListener('input', function() {
+                updateKelasAllStudents();
+                triggerAutosave();
+            });
+            document.getElementById('waliKelasBintang').addEventListener('input', function() {
+                triggerAutosave();
+            });
+        }
+
+        // Update kelas untuk semua siswa yang belum memiliki kelas
+        function updateKelasAllStudents() {
+            const kelasSekolah = document.getElementById('kelasBintang').value.trim();
+            
+            if (kelasSekolah) {
+                let updated = false;
+                siswaData.forEach(siswa => {
+                    // Update siswa yang belum memiliki kelas atau kelasnya kosong
+                    if (!siswa.kelas || siswa.kelas.trim() === '') {
+                        siswa.kelas = kelasSekolah;
+                        updated = true;
+                    }
+                });
+                
+                if (updated) {
+                    updateDisplay();
+                }
+            }
+        }
+
+        // Initialize
+        updateWaktu();
+        setInterval(updateWaktu, 1000);
+        
+        // Set tanggal hari ini sebagai default
+        const today = new Date().toISOString().split('T')[0];
+        document.getElementById('tanggalTransaksi').value = today;
+        
+        // Event listener untuk perubahan tanggal
+        document.getElementById('tanggalTransaksi').addEventListener('change', updateInfoTanggal);
+        
+        // Load saved data
+        loadFromLocalStorage();
+        
+        // Add autosave listeners
+        addAutosaveListeners();
+        
+        updateDisplay();
+        updateInfoTanggal();
+        
+        // Auto-save every 30 seconds as backup
+        setInterval(saveToLocalStorage, 30000);
+
+        // Scroll control functions for riwayat table
+        function scrollRiwayatTable(direction) {
+            const container = document.getElementById('riwayatTableContainer');
+            if (!container) return;
+            
+            const scrollAmount = 100; // pixels to scroll
+            const currentScrollTop = container.scrollTop;
+            const currentScrollLeft = container.scrollLeft;
+            
+            switch(direction) {
+                case 'up':
+                    container.scrollTop = Math.max(0, currentScrollTop - scrollAmount);
+                    break;
+                case 'down':
+                    container.scrollTop = currentScrollTop + scrollAmount;
+                    break;
+                case 'left':
+                    container.scrollLeft = Math.max(0, currentScrollLeft - scrollAmount);
+                    break;
+                case 'right':
+                    container.scrollLeft = currentScrollLeft + scrollAmount;
+                    break;
+            }
+            
+            // Update scroll position indicators
+            updateScrollPosition();
+        }
+        
+        // Update scroll position indicators
+        function updateScrollPosition() {
+            const container = document.getElementById('riwayatTableContainer');
+            if (!container) return;
+            
+            const maxScrollTop = container.scrollHeight - container.clientHeight;
+            const maxScrollLeft = container.scrollWidth - container.clientWidth;
+            
+            const verticalPercent = maxScrollTop > 0 ? Math.round((container.scrollTop / maxScrollTop) * 100) : 0;
+            const horizontalPercent = maxScrollLeft > 0 ? Math.round((container.scrollLeft / maxScrollLeft) * 100) : 0;
+            
+            const vIndicator = document.getElementById('scrollPositionV');
+            const hIndicator = document.getElementById('scrollPositionH');
+            
+            if (vIndicator) vIndicator.textContent = `Vertikal: ${verticalPercent}%`;
+            if (hIndicator) hIndicator.textContent = `Horizontal: ${horizontalPercent}%`;
+        }
+        
+        // Add scroll event listener to update position indicators
+        function addScrollListeners() {
+            const container = document.getElementById('riwayatTableContainer');
+            if (container) {
+                container.addEventListener('scroll', updateScrollPosition);
+            }
+        }
+        
+        // Show transaction detail modal
+        function showTransactionDetail(namaSiswa, hari, bulan, tahun, setor, tarik) {
+            const namaBulan = ['', 'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 
+                              'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            
+            // Set nama siswa
+            document.getElementById('detailNamaSiswa').textContent = namaSiswa.toUpperCase();
+            
+            // Set tanggal
+            document.getElementById('detailTanggal').textContent = `${hari} ${namaBulan[bulan]} ${tahun}`;
+            
+            // Set setor
+            const detailSetorDiv = document.getElementById('detailSetor');
+            const setorSpan = detailSetorDiv.querySelector('span:last-child');
+            if (setor > 0) {
+                setorSpan.textContent = `Rp ${setor.toLocaleString('id-ID')}`;
+                detailSetorDiv.style.display = 'flex';
+            } else {
+                detailSetorDiv.style.display = 'none';
+            }
+            
+            // Set tarik
+            const detailTarikDiv = document.getElementById('detailTarik');
+            const tarikSpan = detailTarikDiv.querySelector('span:last-child');
+            if (tarik > 0) {
+                tarikSpan.textContent = `Rp ${tarik.toLocaleString('id-ID')}`;
+                detailTarikDiv.style.display = 'flex';
+            } else {
+                detailTarikDiv.style.display = 'none';
+            }
+            
+            // Set net transaksi
+            const net = setor - tarik;
+            const detailNetSpan = document.getElementById('detailNet');
+            if (net > 0) {
+                detailNetSpan.textContent = `+Rp ${net.toLocaleString('id-ID')}`;
+                detailNetSpan.className = 'font-bold text-green-700';
+            } else if (net < 0) {
+                detailNetSpan.textContent = `-Rp ${Math.abs(net).toLocaleString('id-ID')}`;
+                detailNetSpan.className = 'font-bold text-red-700';
+            } else {
+                detailNetSpan.textContent = `Rp 0`;
+                detailNetSpan.className = 'font-bold text-gray-700';
+            }
+            
+            // Show modal
+            document.getElementById('modalDetailTransaksi').classList.remove('hidden');
+        }
+        
+        // Close transaction detail modal
+        function tutupModalDetailTransaksi() {
+            document.getElementById('modalDetailTransaksi').classList.add('hidden');
+        }
+
+        // Show edit sekolah modal
+        function showEditSekolahModal() {
+            // Load current values
+            document.getElementById('editNamaSekolah').value = document.getElementById('namaSekolahBintang').value;
+            document.getElementById('editKelasSekolah').value = document.getElementById('kelasBintang').value;
+            document.getElementById('editWaliKelas').value = document.getElementById('waliKelasBintang').value;
+            
+            // Show modal
+            document.getElementById('modalEditSekolah').classList.remove('hidden');
+            
+            // Focus on first input
+            setTimeout(() => {
+                document.getElementById('editNamaSekolah').focus();
+            }, 100);
+        }
+
+        // Close edit sekolah modal
+        function tutupModalEditSekolah() {
+            document.getElementById('modalEditSekolah').classList.add('hidden');
+        }
+
+        // Save school info
+        function simpanInfoSekolah() {
+            const namaSekolah = document.getElementById('editNamaSekolah').value.trim();
+            const kelas = document.getElementById('editKelasSekolah').value.trim();
+            const waliKelas = document.getElementById('editWaliKelas').value.trim();
+            
+            // Update main form
+            document.getElementById('namaSekolahBintang').value = namaSekolah;
+            document.getElementById('kelasBintang').value = kelas;
+            document.getElementById('waliKelasBintang').value = waliKelas;
+            
+            // Update kelas for students if changed
+            if (kelas) {
+                updateKelasAllStudents();
+            }
+            
+            // Save and update display
+            triggerAutosave();
+            updateDisplay();
+            
+            // Close modal
+            tutupModalEditSekolah();
+            
+            // Show success message
+            showVisualNotificationSchoolInfo();
+            
+            // Success alert
+            alert('✅ INFORMASI SEKOLAH BERHASIL DISIMPAN!\n\n📋 Data akan muncul di semua laporan yang diunduh.');
+        }
+
+        // Add visual notification for school info saved
+        function showVisualNotificationSchoolInfo() {
+            const notification = document.createElement('div');
+            notification.className = 'fixed top-20 left-1/2 transform -translate-x-1/2 z-50 px-6 py-3 rounded-lg text-white font-bold text-center shadow-lg bg-green-500';
+            notification.innerHTML = '🏫 INFO SEKOLAH TERSIMPAN! 🏫';
+            
+            document.body.appendChild(notification);
+            
+            // Animate in
+            notification.style.transform = 'translate(-50%, -20px)';
+            notification.style.opacity = '0';
+            setTimeout(() => {
+                notification.style.transition = 'all 0.3s ease';
+                notification.style.transform = 'translate(-50%, 0)';
+                notification.style.opacity = '1';
+            }, 10);
+            
+            // Remove after 2 seconds
+            setTimeout(() => {
+                notification.style.opacity = '0';
+                notification.style.transform = 'translate(-50%, -20px)';
+                setTimeout(() => {
+                    if (document.body.contains(notification)) {
+                        document.body.removeChild(notification);
+                    }
+                }, 300);
+            }, 2000);
+        }
+
+        // Initialize scroll listeners when riwayat tab is shown
+        const originalShowTab = showTab;
+        showTab = function(tabName) {
+            originalShowTab.call(this, tabName);
+            
+            if (tabName === 'riwayat') {
+                // Add scroll listeners after a short delay to ensure DOM is ready
+                setTimeout(addScrollListeners, 100);
+                setTimeout(updateScrollPosition, 200);
+            }
+        };
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'97eefd2fc7fda081',t:'MTc1Nzg0MzUyMC4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
